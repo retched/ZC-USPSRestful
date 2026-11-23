@@ -17,9 +17,9 @@ body:
         - label: "ZenCart 1.5.8 / PHP 8.0"
         - label: "ZenCart 2.0.1 / PHP 8.3"
         - label: "ZenCart 2.1.0 / PHP 8.4"
-        - label: "ZenCart 2.2.0-dev / PHP 8.4"
+        - label: "ZenCart 2.2.x / PHP 8.4"
         - label: "ZenCart 2.1.0 / PHP 8.5"
-        - label: "ZenCart 2.2.0-dev / PHP 8.5"
+        - label: "ZenCart 2.2.x / PHP 8.5"
   - type: checkboxes
     id: release-checklist
     attributes:
