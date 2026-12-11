@@ -11,9 +11,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Moving selection of add-ons (ie. Certified Mail, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
-## [UNRELEASED] - 0000-00-00
+## 1.9.0 - 2026-12-11
 
-### Changed in UNRELEASED
+### Changed in 1.9.0
 
 - Another attempt at speeding the script up. The module will now no longer send out unneeded classes to call rates for. (Example: If you are not using Priority Mail domestic, the module will not make a request for Priority Mail domestic.) International shipments work in a similar manner but is limited by API. (If you're using more than one international service, it will send for all. But if it's only using one, it will send for just that one. This is a limitation of the USPS API.) [[#143](https://github.com/retched/ZC-USPSRestful/issues/143)]
 - Changed the `uspsrDebug` class method to a public method instead of a protected method so that uspsr-based modules can access the debug logger.
