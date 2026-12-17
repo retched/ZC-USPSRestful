@@ -1112,7 +1112,8 @@ class uspsr extends base
 
         # If the column is the column is a text, mediumtext, or blob: DO NOTHING.
         # Otherwise, safe to assume it's VARCHAR() or TINYTEXT. (Some modules change the shipping_method to text, change THOSE to be VARCHAR(255))
-        if (($is_text || $is_mediumtext || $is_blob) === FALSE) {
+        $is_varchar255 = $sniffer->field_type(TABLE_ORDERS, 'shipping_method', 'varchar(255)');
+        if (($is_text || $is_mediumtext || $is_blob || $is_varchar255) === FALSE) {
             $db->Execute("ALTER TABLE " . TABLE_ORDERS . " MODIFY shipping_method varchar(255) NOT NULL DEFAULT ''");
         }
 
