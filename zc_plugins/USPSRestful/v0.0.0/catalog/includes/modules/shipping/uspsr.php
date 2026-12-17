@@ -1028,7 +1028,7 @@ class uspsr extends base
                 // Close off and make the final array.
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => $build_quotes,
                     'tax' => ($this->tax_class > 0) ? zen_get_tax_rate($this->tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']) : null,
@@ -1059,7 +1059,7 @@ class uspsr extends base
                 
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => [],
                     'error' => MODULE_SHIPPING_USPSR_TEXT_SERVER_ERROR . '<br><pre style="white-space: pre-wrap;word-wrap: break-word;">' . $error_str . "</pre>",
@@ -1069,7 +1069,7 @@ class uspsr extends base
                 // No errors, but no quotes either. This is a generic "no quotes" message.
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => [],
                     'error' => MODULE_SHIPPING_USPSR_TEXT_ERROR,
@@ -1112,7 +1112,8 @@ class uspsr extends base
 
         # If the column is the column is a text, mediumtext, or blob: DO NOTHING.
         # Otherwise, safe to assume it's VARCHAR() or TINYTEXT. (Some modules change the shipping_method to text, change THOSE to be VARCHAR(255))
-        if (($is_text || $is_mediumtext || $is_blob) === FALSE) {
+        $is_varchar255 = $sniffer->field_type(TABLE_ORDERS, 'shipping_method', 'varchar(255)');
+        if (($is_text || $is_mediumtext || $is_blob || $is_varchar255) === FALSE) {
             $db->Execute("ALTER TABLE " . TABLE_ORDERS . " MODIFY shipping_method varchar(255) NOT NULL DEFAULT ''");
         }
 
@@ -1712,7 +1713,7 @@ class uspsr extends base
         global $messageStack;
         //global $db;
         //$db->Execute("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_SHIPPING_USPSR_%' ");
-        $this->deleteConfigurationKeys($this->keys());
+        $this->deleteConfigurationKeys(array_merge($this->keys(), ['MODULE_SHIPPING_USPSR_BEARER_TOKEN', 'MODULE_SHIPPING_USPSR_BEARER_TOKEN_EXPIRATION', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN_EXPIRATION']));
 
         $this->notify('NOTIFY_SHIPPING_USPS_UNINSTALLED');
 
@@ -2771,7 +2772,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $this->api_base . 'service-standards/v3/estimates?' . $paramsBuild,
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $this->bearerToken],
@@ -2919,7 +2920,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $this->api_base . 'oauth2/v3/token',
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_VERBOSE => 0,
@@ -3032,7 +3033,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $usps_calls[$method],
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $this->bearerToken],
@@ -3111,8 +3112,8 @@ class uspsr extends base
         // notices from this module's quote processing.
 
         $this->orders_tax = (!isset($order->info['tax'])) ? 0 : $order->info['tax'];
-        $this->uninsured_value = (float)number_format((isset($uninsurable_value)) ? (float) $uninsurable_value : 0, 2);
-        $this->shipment_value = (float)number_format(($order->info['subtotal'] > 0) ? ($order->info['subtotal'] + $this->orders_tax) : $_SESSION['cart']->total, 2);
+        $this->uninsured_value = round((isset($uninsurable_value)) ? (float) $uninsurable_value : 0, 2);
+        $this->shipment_value = round((float)(($order->info['subtotal'] > 0) ? ($order->info['subtotal'] + $this->orders_tax) : $_SESSION['cart']->total), 2);
         $this->insured_value = $this->shipment_value - $this->uninsured_value;
 
         // Breakout the category of exemptions for Media Mail.

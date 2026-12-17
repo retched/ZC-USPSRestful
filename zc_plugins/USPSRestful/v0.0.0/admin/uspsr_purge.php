@@ -84,7 +84,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'confirm' && $_POST['validate'
     }
 
     // NEXT: Delete the option for the Admin Page link for the module's uninstallation, if it exists.
-    $db->Execute("DELETE FROM admin_pages WHERE page_key = 'uspsrUninstall'");
+    $db->Execute("DELETE FROM " . TABLE_ADMIN_PAGES . " WHERE page_key = 'uspsrUninstall'");
 
     // Alert the user that the uninstallation is complete and redirect them to the main admin page.
     $messageStack->add_session(MODULE_SHIPPING_USPSR_PURGE_COMPLETE, 'success');
