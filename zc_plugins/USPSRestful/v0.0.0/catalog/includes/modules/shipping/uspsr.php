@@ -2771,7 +2771,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $this->api_base . 'service-standards/v3/estimates?' . $paramsBuild,
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $this->bearerToken],
@@ -2919,7 +2919,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $this->api_base . 'oauth2/v3/token',
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_VERBOSE => 0,
@@ -3032,7 +3032,7 @@ class uspsr extends base
         $ch = curl_init();
         $curl_options = [
             CURLOPT_URL => $usps_calls[$method],
-            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . DIR_WS_HTTPS_CATALOG) : (HTTP_SERVER . DIR_WS_CATALOG),
+            CURLOPT_REFERER => ($request_type == 'SSL') ? (HTTPS_SERVER . (defined('DIR_WS_HTTPS_CATALOG') ? DIR_WS_HTTPS_CATALOG : DIR_WS_CATALOG)) : (HTTP_SERVER . DIR_WS_CATALOG),
             CURLOPT_FRESH_CONNECT => 1,
             CURLOPT_HEADER => 0,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $this->bearerToken],
