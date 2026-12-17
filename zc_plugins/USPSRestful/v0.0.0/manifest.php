@@ -31,7 +31,7 @@ return [
     'pluginDescription' => "This module provides sellers the ability to offer United States Postal Service (USPS) shipping rates to their customers during checkout. This is done by pulling the rates directly from the USPS' REST API using OAuth.",
     'pluginAuthor' => 'Paul Williams (retched)',
     'pluginId' => 2395,
-    'zcVersions' => ['v210'],
+    'zcVersions' => ['v210','v220','v221', 'v222', 'v230','v300'],
     'changelog' => 'https://github.com/retched/ZC-USPSRestful/releases',
     'github_repo' => 'https://github.com/retched/ZC-USPSRestful',
     'pluginGroups' => [],

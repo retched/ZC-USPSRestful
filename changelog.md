@@ -11,12 +11,23 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Moving selection of add-ons (ie. Certified Mail, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
-## 1.9.0 - 2026-12-11
+## [1.9.0] - 2026-12-11
 
+### Fixed in 1.9.0
+
+- Closed a possible security vulnerability that may have allowed an unescaped query to run against the database.
+- Added an alternative text to the USPS logo image when displayed in the cart. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+- Fixed an issue that may have caused the value of a cart to be sent as $1 instead of the full value. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+- Stopped trying to change the orders table shipping_method column when the column is already `varchar(255)`. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+- Removed left behind keys that were hidden from the admin view but still in the database when the module is removed. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+- Fixed a potential issue when the purge and uninstaller are ran and instead of checking for the full `admin_pages` table (with the prefix), it just looked for `admin_pages` and crashed when it tried. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+  
 ### Changed in 1.9.0
 
 - Another attempt at speeding the script up. The module will now no longer send out unneeded classes to call rates for. (Example: If you are not using Priority Mail domestic, the module will not make a request for Priority Mail domestic.) International shipments work in a similar manner but is limited by API. (If you're using more than one international service, it will send for all. But if it's only using one, it will send for just that one. This is a limitation of the USPS API.) [[#143](https://github.com/retched/ZC-USPSRestful/issues/143)]
 - Changed the `uspsrDebug` class method to a public method instead of a protected method so that uspsr-based modules can access the debug logger.
+- Changed `manifest.php` to match the possible subversions of ZC.
+- Changed the instructions of `README_1st.md` so that it matches the description of the main `README.md`. (That is the correct versions are now referenced to how the encapsulated version works.) ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
 
 ## [1.8.6] - 2026-09-22
 

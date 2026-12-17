@@ -1880,18 +1880,19 @@ class uspsr extends base
             // If the order is being estimated, and the search above yielded something, run this anyway
             if (!zen_is_logged_in() && ($_GET['main_page'] === 'shopping_cart' || $_GET['main_page'] === 'popup_shipping_estimator')) {
 
-                $selectedState = $_POST['state'] ?? "";
-                $selected_state_id = $_POST['zone_id'] ?? 0;
+                
+                $selectedState = (isset($_POST['state']) && is_string($_POST['state'])) ? $_POST['state'] : '';
+                $selected_state_id = (int)($_POST['zone_id'] ?? 0);
 
                 if (!zen_not_null($selectedState) || $selected_state_id < 1) {
                     // If there is no number
                     $zone_id = $db->Execute(
                         "SELECT zone_id
-                           FROM ". TABLE_ZONES . "
-                           WHERE
-                           zone_name LIKE '" . $selectedState  . "'
-                           OR
-                           zone_code LIKE '" . $selectedState .  "'");
+                            FROM ". TABLE_ZONES . "
+                            WHERE
+                            zone_name LIKE '" . zen_db_input($selectedState) . "'
+                            OR
+                            zone_code LIKE '" . zen_db_input($selectedState) . "'");
 
                     $selected_state_id = $zone_id->fields['zone_id'] ?? 0;
                 }
