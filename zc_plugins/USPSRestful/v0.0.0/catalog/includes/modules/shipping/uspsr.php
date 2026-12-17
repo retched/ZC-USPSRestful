@@ -1028,7 +1028,7 @@ class uspsr extends base
                 // Close off and make the final array.
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => $build_quotes,
                     'tax' => ($this->tax_class > 0) ? zen_get_tax_rate($this->tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']) : null,
@@ -1059,7 +1059,7 @@ class uspsr extends base
                 
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => [],
                     'error' => MODULE_SHIPPING_USPSR_TEXT_SERVER_ERROR . '<br><pre style="white-space: pre-wrap;word-wrap: break-word;">' . $error_str . "</pre>",
@@ -1069,7 +1069,7 @@ class uspsr extends base
                 // No errors, but no quotes either. This is a generic "no quotes" message.
                 $this->quotes = [
                     'id' => $this->code,
-                    'icon' => zen_image($this->icon),
+                    'icon' => zen_image($this->icon, $this->title),
                     'module' => $this->title,
                     'methods' => [],
                     'error' => MODULE_SHIPPING_USPSR_TEXT_ERROR,
