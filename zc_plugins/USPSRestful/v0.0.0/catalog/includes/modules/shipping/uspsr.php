@@ -1713,7 +1713,7 @@ class uspsr extends base
         global $messageStack;
         //global $db;
         //$db->Execute("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_SHIPPING_USPSR_%' ");
-        $this->deleteConfigurationKeys($this->keys());
+        $this->deleteConfigurationKeys(array_merge($this->keys(), ['MODULE_SHIPPING_USPSR_BEARER_TOKEN', 'MODULE_SHIPPING_USPSR_BEARER_TOKEN_EXPIRATION', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN_EXPIRATION']));
 
         $this->notify('NOTIFY_SHIPPING_USPS_UNINSTALLED');
 
