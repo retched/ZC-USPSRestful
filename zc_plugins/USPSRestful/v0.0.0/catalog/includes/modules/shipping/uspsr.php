@@ -185,7 +185,7 @@ class uspsr extends base
 
         if ($this->sort_order === null) {
             $this->enabled = false; // If we don't have a sort_order, then the module is not properly installed, block it from running.
-            return false;
+            return;
         }
 
         $this->enabled = (defined('MODULE_SHIPPING_USPSR_STATUS')) ? (MODULE_SHIPPING_USPSR_STATUS === 'True') : FALSE;
@@ -423,7 +423,7 @@ class uspsr extends base
         } else {
             $this->uspsrDebug('Cancelling USPS quote request: items_weight is zero (free shipping order?).');
             $this->enabled = false; // Stops the module from being considered enabled at run time.
-            return false; // This prevents the module from proceeding with zero weight items. (Go configure your items weight!)
+            return; // This prevents the module from proceeding with zero weight items. (Go configure your items weight!)
         }
 
 
@@ -1077,7 +1077,7 @@ class uspsr extends base
             } else {
                 // We're not configured to show errors of any kind, so return nothing and consider the module disabled.
                 $this->enabled = false; 
-                return false;
+                return;
             }
         }
 
@@ -1711,8 +1711,7 @@ class uspsr extends base
     public function remove()
     {
         global $messageStack;
-        //global $db;
-        //$db->Execute("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_SHIPPING_USPSR_%' ");
+
         $this->deleteConfigurationKeys(array_merge($this->keys(), ['MODULE_SHIPPING_USPSR_BEARER_TOKEN', 'MODULE_SHIPPING_USPSR_BEARER_TOKEN_EXPIRATION', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN', 'MODULE_SHIPPING_USPSR_REFRESH_TOKEN_EXPIRATION']));
 
         $this->notify('NOTIFY_SHIPPING_USPS_UNINSTALLED');
@@ -2666,7 +2665,7 @@ class uspsr extends base
                 }
             }
 
-            if ((int)$check_priority_intl + (int)$check_priority_intl_express + (int)$check_fcmi > 1) {
+            if (((int)$check_priority_intl + (int)$check_priority_intl_express + (int)$check_fcmi) > 1) {
                 $mailClass = "ALL";
             } elseif ($check_fcmi) {
                 $mailClass = "FIRST-CLASS_PACKAGE_INTERNATIONAL_SERVICE";
