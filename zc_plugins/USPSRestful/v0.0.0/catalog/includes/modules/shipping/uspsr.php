@@ -2992,7 +2992,8 @@ class uspsr extends base
         }
 
         // Send no more than 30 items. If there are more than 30 items, just send the total.
-        if (count($items) > 30) {
+        // Send the total for items under the same HS Tariff Number as well: the EU charges its flat duty once per number, but USPS adds it for each item.
+        if (count($items) > 30 || (count($items) > 1 && zen_not_null($this->hs_tariff_number))) {
             $total = ['itemId' => 'TOTAL', 'itemQuantity' => 1, 'itemValue' => 0, 'weight' => 0];
 
             foreach ($items as $item) {
