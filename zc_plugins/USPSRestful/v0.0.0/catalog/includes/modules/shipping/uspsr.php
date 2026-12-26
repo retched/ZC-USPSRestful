@@ -2850,7 +2850,7 @@ class uspsr extends base
                 'height' => $this->dimensions['pkg_height'],
                 "priceType" => strtoupper(MODULE_SHIPPING_USPSR_PRICING),
                 "mailClass" => $mailClass, // Do not change this. There is no "mailClasses" on the International API, so we have to pull all of them.
-                'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && $this->duties == 'No') ? $this->shipment_value : 5),
+                'itemValue' => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $this->shipment_value : 5),
             ];
 
             // Without items there is nothing to work out the duties on, so don't ask for them.
