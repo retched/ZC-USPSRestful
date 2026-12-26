@@ -128,7 +128,7 @@ Only ZenCart versions 1.5.5 and onward work with the module. This module is NOT 
 | ZenCart 2.0.0 |  :x:<sup>1</sup>   | :white_check_mark: |
 | ZenCart 2.0.1 |  :x:<sup>1</sup>   | :white_check_mark: |
 | ZenCart 2.1.0 | :white_check_mark: | :white_check_mark: |
-| ZenCart 2.2.0 | :white_check_mark: | :white_check_mark: |
+| ZenCart 2.2.x | :white_check_mark: | :white_check_mark: |
 
 - :white_check_mark: = Fully supported
 - :x: = Not supported

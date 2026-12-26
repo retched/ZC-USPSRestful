@@ -787,7 +787,7 @@ class uspsr extends base
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
-                                $method_labels[] = $label . " (" . $currencies->format($method_price) . ($s == '370' || $s == '371' ? " w/ Padding: " . $currencies->format($padding) : "") . ")";
+                                $method_labels[$s] = $label . " (" . $currencies->format($method_price) . ($s == '370' || $s == '371' ? " w/ Padding: " . $currencies->format($padding) : "") . ")";
                             }
                         }
 
@@ -810,9 +810,13 @@ class uspsr extends base
                     
                     // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + (Overall USPS Handling Fee * number of boxes OR 1)
                     // Okay, we have the methods, we have the quotes: start building.
+
+
+
+
                     $quotes = [
                         'id' => 'usps'.$m,
-                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']),
+                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . ((isset($servicesList[370]) || isset($servicesList[371])) ? " + Duties Paid" : ""),
                         'cost' => $price,
                         'mailClass' => $lookup[$method_item['method']]['mailClass'],
                         'servicesAdded' => $servicesList, // For debugging
@@ -990,6 +994,7 @@ class uspsr extends base
                 switch (MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT) {
                     case "Estimate Transit Time":
                         foreach ($build_quotes as &$quote) {
+                            
                             $quote['title'] .= " (" . MODULE_SHIPPING_USPSR_TEXT_ESTIMATED . " " . zen_uspsr_estimate_days("8-30") . ", " . MODULE_SHIPPING_USPSR_TEXT_VARIES_BY_DESTINATION .  ")";
                         }
                         break;
@@ -2006,6 +2011,7 @@ class uspsr extends base
         if ((MODULE_SHIPPING_USPSR_VERSION !== self::USPSR_CURRENT_VERSION) && MODULE_SHIPPING_USPSR_VERSION !== "v0.0.0") {
 
             // Add new versions to the bottom of this. Do not put a mitigating "break" in between.
+            $changes = [];
             switch (MODULE_SHIPPING_USPSR_VERSION) {
 
                 // BREAKING CHANGE... The data table was changed!
@@ -2026,6 +2032,7 @@ class uspsr extends base
                             'sort_order' => 0,
                             'set_function' => 'zen_cfg_select_multioption([\'Squash Ground Advantage\', \'Squash Priority Mail\'], '
                         ]);
+                        $changes[] = 'Added key MODULE_SHIPPING_USPSR_SQUASH_OPTIONS';
 
                         // Change the Debug Mode to be a split selection between showing logs or showing errors
                         $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DEBUG_MODE', [
@@ -2036,10 +2043,14 @@ class uspsr extends base
                             'date_added' => 'now()'
                         ]);
 
+                        $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DEBUG_MODE';
+
                         // Created a function to either show the value or to show none
                         $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_ACCT_NUMBER', [
                             'use_function' => 'zen_cfg_uspsr_account_display',
                         ]);
+
+                        $changes[] = 'Changed key MODULE_SHIPPING_USPSR_ACCT_NUMBER';
                     }
 
                     // Changing this to be a more descriptive description.
@@ -2047,12 +2058,16 @@ class uspsr extends base
                     'set_function' => 'zen_cfg_select_option([\'No\', \'Estimate Delivery\', \'Estimate Transit Time\'], '
                     ]);
 
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT';
+
                     // If the Constant is set to "Estimate Time, we should update the value too.
                     if (defined('MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT') && MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT === 'Estimate Time') {
                         $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT', [
                             'configuration_value' => 'Estimate Transit Time',
                             'configuration_description' => 'Would you like to display an estimated delivery date (ex. \"est. delivery: 12/25/2025\") or estimate delivery time (ex. \"est. 2 days\") for the service? This is pulled from the service guarantees listed by the USPS. If the service doesn\'t have a set guideline, no time quote will be displayed.<br><br>Only applies to US based deliveries.',
                         ]);
+
+                        $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DISPLAY_TRANSIT';
                     }
 
                     // Changing the description of the USPSr API Key and Secret prompts to warn that you CANNOT use the WebTools credentials.
@@ -2060,54 +2075,71 @@ class uspsr extends base
                         'configuration_description' => 'Enter your USPS API Consumer Key assigned to the app dedicated for this website.<br><br><strong>NOTE:</strong> This is NOT the same as the WebTools USERID and is NOT your USPS.com account Username.'
                     ]);
 
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_API_KEY';
+
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_API_SECRET', [
                         'configuration_description' => 'Enter the USPS API Consumer Secret assigned to the app dedicated for this website.<br><br><strong>NOTE:</strong> This is NOT the same as the WebTools PASSWORD and is NOT your USPS.com account Password.'
                     ]);
 
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_API_SECRET';
+
                     // Reset the module's selected shipping methods entirely.
                     if (defined('SHIPPING_WEIGHT_UNITS') && SHIPPING_WEIGHT_UNITS === 'kgs') {
-                    $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_TYPES', [
-                        'configuration_value' => '0, 0.0992233, 0.00, 0, 31.7514, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 31.7514, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 9.0718, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00',
-                        'configuration_description' => 'Choose the services that you want to offer to your customers.<br><br><strong>Checkbox:</strong> Select the services to be offered<br><br><strong>Min/Max</strong> Choose a custom minimum/maximum for the selected service. If the cart as a whole (the items plus any tare settings) fail to make weight, the method will be skipped. Keep in mind that each service also has its own maximums that will be controlled regardless of what was set here. (Example: entering 5 lbs for International First-Class Mail will be ignored since the International First-Class Mail has a hard limit of 4 lbs.)<br><br><strong>Handling:</strong> A handling charge for that particular method (will be added on to the quote plus any services charges that are applicable).<br><br>USPS returns methods based on cart weights. Enter the weights in your site\'s configured standard. (The cart will handle conversions as necessary.)',
-                        'configuration_title' => 'Shipping Methods (Domestic and International)',
-                    ]);
+                        $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_TYPES', [
+                            'configuration_value' => '0, 0.0992233, 0.00, 0, 31.7514, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 11.3398, 0.00, 0, 31.7514, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 9.0718, 0.00, 0, 9.0718, 0.00, 0, 31.7514, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00, 0, 1.8143, 0.00',
+                            'configuration_description' => 'Choose the services that you want to offer to your customers.<br><br><strong>Checkbox:</strong> Select the services to be offered<br><br><strong>Min/Max</strong> Choose a custom minimum/maximum for the selected service. If the cart as a whole (the items plus any tare settings) fail to make weight, the method will be skipped. Keep in mind that each service also has its own maximums that will be controlled regardless of what was set here. (Example: entering 5 lbs for International First-Class Mail will be ignored since the International First-Class Mail has a hard limit of 4 lbs.)<br><br><strong>Handling:</strong> A handling charge for that particular method (will be added on to the quote plus any services charges that are applicable).<br><br>USPS returns methods based on cart weights. Enter the weights in your site\'s configured standard. (The cart will handle conversions as necessary.)',
+                            'configuration_title' => 'Shipping Methods (Domestic and International)',
+                        ]);
+
+                        $changes[] = 'Changed key MODULE_SHIPPING_USPSR_TYPES';
+
                     } else {
-                    $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_TYPES', [
-                        'configuration_value' => '0, 0.21875, 0.00, 0, 70, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 70, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 20, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00',
-                        'configuration_description' => 'Choose the services that you want to offer to your customers.<br><br><strong>Checkbox:</strong> Select the services to be offered<br><br><strong>Min/Max</strong> Choose a custom minimum/maximum for the selected service. If the cart as a whole (the items plus any tare settings) fail to make weight, the method will be skipped. Keep in mind that each service also has its own maximums that will be controlled regardless of what was set here. (Example: entering 5 lbs for International First-Class Mail will be ignored since the International First-Class Mail has a hard limit of 4 lbs.)<br><br><strong>Handling:</strong> A handling charge for that particular method (will be added on to the quote plus any services charges that are applicable).<br><br>USPS returns methods based on cart weights. Enter the weights in your site\'s configured standard. (The cart will handle conversions as necessary.)',
-                        'configuration_title' => 'Shipping Methods (Domestic and International)',
-                    ]);
+                        $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_TYPES', [
+                            'configuration_value' => '0, 0.21875, 0.00, 0, 70, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 25, 0.00, 0, 70, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 20, 0.00, 0, 20, 0.00, 0, 70, 0.00, 0, 4, 0.00, 0, 4, 0.00, 0, 4, 0.00',
+                            'configuration_description' => 'Choose the services that you want to offer to your customers.<br><br><strong>Checkbox:</strong> Select the services to be offered<br><br><strong>Min/Max</strong> Choose a custom minimum/maximum for the selected service. If the cart as a whole (the items plus any tare settings) fail to make weight, the method will be skipped. Keep in mind that each service also has its own maximums that will be controlled regardless of what was set here. (Example: entering 5 lbs for International First-Class Mail will be ignored since the International First-Class Mail has a hard limit of 4 lbs.)<br><br><strong>Handling:</strong> A handling charge for that particular method (will be added on to the quote plus any services charges that are applicable).<br><br>USPS returns methods based on cart weights. Enter the weights in your site\'s configured standard. (The cart will handle conversions as necessary.)',
+                            'configuration_title' => 'Shipping Methods (Domestic and International)',
+                        ]);
+
+                        $changes[] = 'Changed key MODULE_SHIPPING_USPSR_TYPES';
                     }
                     $messageStack->add_session('<strong>USPSr Warning:</strong> Due to changes in configuration, if USPSr was enabled and already installed, you must now go to <a href="' . zen_href_link(FILENAME_DEFAULT, 'cmd=modules&set=shipping&module=uspsr') . '">Modules > Shipping > USPSr</a> and reselect your desired USPS Shipping Methods.', 'warning');
 
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_MEDIA_CLASS', [
                         'configuration_key' => 'MODULE_SHIPPING_USPSR_MEDIA_CLASS'
                     ]);
+
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_MEDIA_CLASS';
+
                     // The PROCESSING_CLASS, now MEDIA_CLASS, changed quite a bit.
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_MEDIA_CLASS', [
                         'configuration_title' => 'Packaging Class - Media Mail',
                         'configuration_description' => 'For Media Mail only, are your packages typically machinable?<br><br>\"Machinable\" means a mail piece designed and sized to be processed by automated postal equipment. Typically this is rigid mail, that fits a certain shape and is within a certain weight (no more than 25 pounds for Media Mail). If your normal packages are within these guidelines, set this flag to \"Machinable\". Otherwise, set this to \"Nonstandard\". (If your customer order\'s total weight or package size falls outside this limit, regardless of the setting, the module will set the package to \"Nonstandard\".) (If your customer order\'s total weight or package size falls outside of this limit, regardless of the setting, the module will set the package to \"Nonstandard\".) <br><br>This applies only to Media Mail. All other mail services will have their \"Machinability\" status determined by the weight of the cart and the size of the package entered below.',
                         'set_function' => 'zen_cfg_select_option([\'Machinable\', \'Nonstandard\'], ',
                     ]);
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_MEDIA_CLASS';
 
                     // Language error in the description of Exclusions from Media Mail
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_MEDIA_MAIL_EXCLUDE', [
                         'configuration_title' => 'Categories to Excluded from Media Mail',
                     ]);
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_MEDIA_MAIL_EXCLUDE';
 
                     // The description Domestic and International Services changed
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DMST_SERVICES',[
                         'configuration_description' => 'Pick which add-ons you wish to offer as a part of the shipping cost quote for domestic packages. (The USPS API will do the math as necessary.)<br><br><strong>CAUTION:</strong> Not all options apply to all services.<br>',
                     ]);
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DMST_SERVICES';
 
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_INTL_SERVICES', [
                         'configuration_description' => 'Pick which add-ons you wish to offer as a part of the shipping cost quote for international packages. (The USPS API will do the math as necessary.)<br><br><strong>CAUTION:</strong> Not all options apply to all services.<br>',
                     ]);
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_INTL_SERVICES';
 
                     // Language changed for USPSR
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_CONTRACT_TYPE', [
                         'configuration_description' => 'What kind of payment account do you have with the US Postal Service?<br><br><em>EPS</em> - Enterprise Payment System<br><br><em>Permit</em> - If you have a Mailing Permit whcih would entitle you a special discount on postage pricing, choose this option.<br><br><em>Meter</em> - If you have a licensed postage meter that grants you a special discount with the USPS, choose this option.',
                     ]);
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_CONTRACT_TYPE';
 
                     if (preg_match("/uspsr.php/", MODULE_SHIPPING_INSTALLED)) {
                         // NEW SETTINGS, Dispatch Cart Total, Dimensional Class Pricing, Cubic Class Pricing
@@ -2120,6 +2152,8 @@ class uspsr extends base
                             'set_function' => 'zen_cfg_select_option([\'Yes\', \'No\'], ',
                         ]);
 
+                        $changes[] = 'Added key MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL';
+
                         $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DIMENSIONAL_CLASS', [
                             'configuration_title' => 'Packaging Class - Dimensional Pricing',
                             'configuration_value' => 'Rectangular',
@@ -2129,6 +2163,8 @@ class uspsr extends base
                             'set_function' => 'zen_cfg_select_option([\'Rectangular\', \'Nonrectangular\'], ',
                         ]);
 
+                        $changes[] = 'Added key MODULE_SHIPPING_USPSR_DIMENSIONAL_CLASS';
+
                         $this->addConfigurationKey('MODULE_SHIPPING_USPSR_CUBIC_CLASS', [
                             'configuration_title' => 'Packaging Class - Cubic Pricing',
                             'configuration_value' => 'Non-Soft',
@@ -2137,6 +2173,8 @@ class uspsr extends base
                             'sort_order' => 0,
                             'set_function' => 'zen_cfg_select_option([\'Non-Soft\', \'Soft\'], '
                         ]);
+
+                        $changes[] = 'Added key MODULE_SHIPPING_USPSR_CUBIC_CLASS';
 
                     }
 
@@ -2150,18 +2188,26 @@ class uspsr extends base
                         'set_function' => ''
                     ]);
 
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_HANDLING_TIME';
+
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DMST_SERVICES', [
                         'configuration_title' => 'Shipping Add-ons (Domestic Packages)',
                     ]);
+
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DMST_SERVICES';
 
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_INTL_SERVICES', [
                         'configuration_title' => 'Shipping Add-ons (International Packages)',
                     ]);
 
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_INTL_SERVICES';
+
                     // New change, fixing a spelling error in the description of Debug Mode.
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DEBUG_MODE', [
                         'configuration_description' => 'Would you like to enable debug modes?<br><br><em>"Generate Logs"</em> - This module will generate log files for each and every call to the USPS API Server (including the admin side viability check).<br><br>"<em>Display errors</em>" - If set, this means that any API errors that are caught will be displayed in the storefront.<br><br><em>CAUTION:</em> Each log file can be as big as 500KB in size.',
                     ]);
+
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_DEBUG_MODE';
 
                 case "v1.2.0": // Released 2025-03-15
                 case "v1.3.0": // Released 2025-08-17 (Had an issue with this one, some installs saw some keys get skipped... )
@@ -2268,6 +2314,8 @@ class uspsr extends base
                     $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_TYPES', [
                         'set_function' => 'zen_cfg_uspsr_services([\'First-Class Mail Letter\',\'USPS Ground Advantage\', \'USPS Ground Advantage Cubic\', \'Media Mail\', \'Connect Local Machinable DDU\', \'Connect Local Machinable DDU Flat Rate Box\', \'Connect Local Machinable DDU Small Flat Rate Bag\', \'Connect Local Machinable DDU Large Flat Rate Bag\', \'Priority Mail\', \'Priority Mail Cubic\', \'Priority Mail Flat Rate Envelope\', \'Priority Mail Padded Flat Rate Envelope\', \'Priority Mail Legal Flat Rate Envelope\', \'Priority Mail Small Flat Rate Box\', \'Priority Mail Medium Flat Rate Box\', \'Priority Mail Large Flat Rate Box\', \'Priority Mail Large Flat Rate APO/FPO/DPO\', \'Priority Mail Express\', \'Priority Mail Express Flat Rate Envelope\', \'Priority Mail Express Padded Flat Rate Envelope\', \'Priority Mail Express Legal Flat Rate Envelope\', \'First-Class Mail International Letter\', \'First-Class Package International Service Machinable ISC Single-piece\', \'Priority Mail International ISC Single-piece\', \'Priority Mail International ISC Flat Rate Envelope\', \'Priority Mail International Machinable ISC Padded Flat Rate Envelope\', \'Priority Mail International ISC Legal Flat Rate Envelope\', \'Priority Mail International Machinable ISC Small Flat Rate Box\', \'Priority Mail International Machinable ISC Medium Flat Rate Box\', \'Priority Mail International Machinable ISC Large Flat Rate Box\', \'Priority Mail Express International ISC Single-piece\', \'Priority Mail Express International ISC Flat Rate Envelope\', \'Priority Mail Express International ISC Legal Flat Rate Envelope\', \'Priority Mail Express International ISC Padded Flat Rate Envelope\'], ',
                     ]);
+
+                    $changes[] = 'Changed key MODULE_SHIPPING_USPSR_TYPES';
                 case "v1.5.0": // Released 2025-10-02: No database changes
                 case "v1.5.1": // Released 2025-10-17: No database changes
                     // There is a database change to the minimum value of the First Class Mail international letter weight limit, but that shouldn't be blindly applied to existing installs.
@@ -2329,6 +2377,9 @@ class uspsr extends base
                         global $db;
                         $db->Execute("UPDATE " . TABLE_ADMIN_PAGES . " SET main_page = 'FILENAME_USPSR_UNINSTALL' WHERE page_key = 'uspsrUninstall'");
                     }
+
+                    $changes[] = 'Added Admin Page for USPSr Uninstallation';
+
                 case "v1.8.4": // Released 2026-02-27: No changes, but this is a repair release
                 case "v1.8.5": // Released 2026-07-17: No major database changes.
                 case "v1.8.6": // Released 2026-09-22: Adding new configuration key for Duties and Taxes for international shipments.
@@ -2342,6 +2393,8 @@ class uspsr extends base
                         'sort_order' => 0,
                         'date_added' => 'now()'
                     ]);
+
+                    $changes[] = 'Added key MODULE_SHIPPING_USPSR_DUTIES';
                     
                     $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES_PADDING', [
                         'configuration_title' => 'USPS Duties and Taxes Padding (International shipments only)',
@@ -2353,6 +2406,8 @@ class uspsr extends base
                         'date_added' => 'now()'
                     ]);
 
+                    $changes[] = 'Added key MODULE_SHIPPING_USPSR_DUTIES_PADDING';
+
                     $this->addConfigurationKey('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER', [
                         'configuration_title' => 'HS Tariff Number (International shipments only)',
                         'configuration_value' => '',
@@ -2361,6 +2416,8 @@ class uspsr extends base
                         'sort_order' => 0,
                         'date_added' => 'now()'
                     ]);
+
+                    $changes[] = 'Added key MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER';
 
                     break;
             }
@@ -2376,6 +2433,10 @@ class uspsr extends base
             $message .= 'ZenCart Version: ' . PROJECT_VERSION_MAJOR . "." . PROJECT_VERSION_MINOR . "\n";
             $message .= 'PHP Version: ' . PHP_VERSION . "\n";
             $message .= 'Installation Method: ' . (defined('MODULE_SHIPPING_USPSR_INSTALL') ? 'Encapsulated' : 'Manual') . "\n\n";
+
+            foreach ($changes as $change) {
+                $message .= " - " . $change . "\n";
+            }
 
             $this->uspsrDebug($message, true);
 
