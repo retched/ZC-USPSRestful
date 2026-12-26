@@ -8,15 +8,18 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Refactor the version checker and updater (instead of branching the versions, just check to see if the key in question is installed.)
 - Refactor code to support PHP 5.x. _(Editor Note: This will be a separate repo.)_
 - Work on incorporating into Advanced Shipper Manager.
-- Moving selection of add-ons (ie. Certified Mail, etc.) to a separate control panel to allow selections on a per method basis.
+- Moving selection of add-ons (ie. Certified Mail, Duties, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
 ## [1.9.0] - 2026-12-11
 
+### Added in 1.9.0
+
+- Added support for retrieving USPS DDP (Delivered Duties Paid). The module will now pull down the USPS quotes for paying tariffs/duties due in other countries. This amount will be added into the quotes for USPS International quote retrievals. Also supports sending a HS Tariff Number as well with the quote. (There is no way to categorize each item with its own HS Tariff Number without a major rewrite of the ZenCart code.) ([#147](https://github.com/retched/ZC-USPSRestful/pull/147))
+- Added an alternative text to the USPS logo image when displayed in the cart. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+
 ### Fixed in 1.9.0
 
-- Closed a possible security vulnerability that may have allowed an unescaped query to run against the database.
-- Added an alternative text to the USPS logo image when displayed in the cart. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
 - Fixed an issue that may have caused the value of a cart to be sent as $1 instead of the full value. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
 - Stopped trying to change the orders table shipping_method column when the column is already `varchar(255)`. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
 - Removed left behind keys that were hidden from the admin view but still in the database when the module is removed. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
@@ -28,6 +31,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Changed the `uspsrDebug` class method to a public method instead of a protected method so that uspsr-based modules can access the debug logger.
 - Changed `manifest.php` to match the possible subversions of ZC.
 - Changed the instructions of `README_1st.md` so that it matches the description of the main `README.md`. (That is the correct versions are now referenced to how the encapsulated version works.) ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
+
+### Security Change in 1.9.0
+
+- Closed a possible security vulnerability that may have allowed an unescaped query to run against the database.
 
 ## [1.8.6] - 2026-09-22
 
@@ -206,7 +213,7 @@ _Starting with this issue, the purge_uspsr.php file will be included with the re
 - Removed extra comma from the old-style language file.
 - Changed the function being used to display the version to a read-only function instead of a radio select.
 
-## [1.3.2] - 2025-08-25 + ~~[1.3.1] - 2025-08-24~~
+## [1.3.2] - 2025-08-25 + ~~[1.3.1] - 2025-08-24~~ [YANKED]
 
 _Version 1.3.1 is considered superseded by 1.3.2 and should not be used. It has been deleted from the ZenCart Module Directory and the repository releases tab._
 
@@ -268,7 +275,7 @@ _Version 1.3.1 is considered superseded by 1.3.2 and should not be used. It has 
 - Fixed an issue where the originating JSON request wasn't being attached to the log. [[#43](https://github.com/retched/ZC-USPSRestful/issues/43)]
 - Fixed an issue that caused a crash when using the "Shipping Zones" function to limit where the module should be allowed. (This evidently was also an issue in lat9's USPS module as they were trying to move away from the legacy form of traversing `$db` output. Whenever the `MoveNext()` functionality is removed, that will cause a breaking change in the module as older ZC's will be left out.) [[#44](https://github.com/retched/ZC-USPSRestful/issues/44)]
 
-## [1.1.2] + ~~[1.1.1]~~ - 2025-03-07
+## [1.1.2] + ~~[1.1.1]~~ - 2025-03-07 [YANKED]
 
 (Yes, it's released the same day as `1.1.1`. `1.1.1`'s release was deleted and replaced with 1.1.2 instead.)
 
