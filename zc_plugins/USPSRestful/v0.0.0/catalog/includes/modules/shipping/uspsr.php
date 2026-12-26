@@ -836,7 +836,7 @@ class uspsr extends base
 
                     $quotes = [
                         'id' => 'usps'.$m,
-                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . ((isset($servicesList[370]) || isset($servicesList[371])) ? " + Duties Paid" : ""),
+                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . (isset($servicesList[371]) ? " + Duties Paid" : ""),
                         'cost' => $price,
                         'mailClass' => $lookup[$method_item['method']]['mailClass'],
                         'servicesAdded' => $servicesList, // For debugging
