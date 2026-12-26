@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Moving selection of add-ons (ie. Certified Mail, Duties, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
-## [1.9.0] - 2026-12-11
+## [1.9.0] - 2026-12-26
 
 ### Added in 1.9.0
 
