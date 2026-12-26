@@ -742,6 +742,9 @@ class uspsr extends base
             if (in_array(930, $ltr_services)) $ltr_services[] = 931;
             if (in_array(930, $pkg_services)) $pkg_services[] = 931;
             
+            // If the Duties Paid Fee (370) is in the list, add the actual duties fee (371) to the list.
+            if (in_array(370, $pkg_services)) $pkg_services[] = 371;
+
             // Now go through the list of SELECTED services from the configurator and do the work on THOSE
             foreach ($selected_methods as $method_item) {
 
@@ -774,11 +777,17 @@ class uspsr extends base
                         foreach ($services as $s) {
                             if (isset($lookup[$method_name]['extraService'][$s]['price'])) {
                                 $method_price = $lookup[$method_name]['extraService'][$s]['price'];
+
+                                if ($s == 370 || $s == 371) {
+                                     $padding = ((float)MODULE_SHIPPING_USPSR_DUTIES_PADDING / 100) * $method_price;
+                                     $method_price += $padding;
+                                }
+
                                 $extraServices += $method_price;
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
-                                $method_labels[] = $label . " (" . $currencies->format($method_price) . ")";
+                                $method_labels[] = $label . " (" . $currencies->format($method_price) . ($s == '370' || $s == '371' ? " w/ Padding: " . $currencies->format($padding) : "") . ")";
                             }
                         }
 
@@ -1635,6 +1644,46 @@ class uspsr extends base
             'date_added' => 'now()'
         ]);
 
+        /**
+         *  New to 1.9.1: Setting up duties and taxes for international shipping.
+         *  This is a new feature in USPSr 1.9.1 that allows the module to
+         *  calculate duties and taxes for international shipments based on the
+         *  destination country and the contents of the shipment.
+         *  
+         */
+
+        $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES', [
+            'configuration_title' => 'USPS Duties and Taxes (International shipments only)',
+            'configuration_value' => 'No',
+            'configuration_description' => 'Do you want to enable duties and taxes calculation for international shipments? You will be ultimately responsible for remitting the duties to the post office. (Depending on the destination country, you may have to pay the duties first at shipment.) For this to work, the module will send the contents of the cart with the true value of the order to the USPS to estimate taxes.',
+            'set_function' => 'zen_cfg_select_option([\'Yes\', \'No\'], ',
+            'configuration_group_id' => 6,
+            'sort_order' => 0,
+            'date_added' => 'now()'
+        ]);
+
+        $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES_PADDING', [
+            'configuration_title' => 'USPS Duties and Taxes Padding (International shipments only)',
+            'configuration_value' => '',
+            'configuration_description' => 'Enter a percentage (numbers only, do not enter the percentage sign) to add to the duties and taxes calculation for international shipments (if any). This is to help cover any potential underestimation of duties and taxes by the USPS. (For example, if you enter 10, the module will add 10% to the estimated duties and taxes which will be added into the calculation of postage.)',
+            'set_function' => '',
+            'configuration_group_id' => 6,
+            'sort_order' => 0,
+            'date_added' => 'now()'
+        ]);
+
+
+        $this->addConfigurationKey('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER', [
+            'configuration_title' => 'HS Tariff Number (International shipments only)',
+            'configuration_value' => '',
+            'configuration_description' => 'Enter the HS Tariff Number that best describes the average inventory of your store. This is used to calculate duties and taxes for international shipments. (If you do not know your HS Tariff Number, you can find it at <a href="https://hts.usitc.gov/current" target="_blank">https://hts.usitc.gov/current</a>.) This is optional, but can help in the calculation of tariffs due.',
+            'configuration_group_id' => 6,
+            'sort_order' => 0,
+            'date_added' => 'now()'
+        ]);
+
+        /** End of Configuration Keys */
+
         if (!defined('MODULE_SHIPPING_USPSR_INSTALL') && !zen_page_key_exists('uspsrUninstall')) {
             // The "_INSTALL" flag was not defined, so this means this is not an encapsulated install.
             // Add the Admin Page link for the module's uninstallation.
@@ -1695,6 +1744,9 @@ class uspsr extends base
             'MODULE_SHIPPING_USPSR_INTL_SERVICES',
             'MODULE_SHIPPING_USPSR_DMST_LETTER_SERVICES',
             'MODULE_SHIPPING_USPSR_INTL_LETTER_SERVICES',
+            'MODULE_SHIPPING_USPSR_DUTIES',
+            'MODULE_SHIPPING_USPSR_DUTIES_PADDING',
+            'MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER',
             'MODULE_SHIPPING_USPSR_LTR_MACHINEABLE_FLAGS',
             'MODULE_SHIPPING_USPSR_PRICING',
             'MODULE_SHIPPING_USPSR_CONTRACT_TYPE',
@@ -1835,7 +1887,12 @@ class uspsr extends base
         $message .= 'Order SubTotal: ' . $currencies->format($order->info['subtotal']) . "\n";
         $message .= 'Order Total: ' . $currencies->format($order->info['total']) . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? '' : " (Cart total is being capped at " . $currencies->format(5) . ")") . "\n";
         $message .= 'Uninsurable Portion: ' . $currencies->format($this->uninsured_value) . "\n";
-        $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $currencies->format($this->shipment_value) : $currencies->format(5)) . "\n";
+        $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
+
+        $message .= 'Duties and Taxes Calculation: ' . MODULE_SHIPPING_USPSR_DUTIES . "\n";
+        $message .= 'Duties and Taxes Padding: ' . (zen_not_null(MODULE_SHIPPING_USPSR_DUTIES_PADDING) ? (float)MODULE_SHIPPING_USPSR_DUTIES_PADDING . "%" : "0%") . "\n";
+        $message .= 'HS Tariff Number: ' . (zen_not_null(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER) ? MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER : '--None/Not Set--') . "\n";
+
 
         $this->uspsrDebug($message);
     }
@@ -2274,7 +2331,37 @@ class uspsr extends base
                     }
                 case "v1.8.4": // Released 2026-02-27: No changes, but this is a repair release
                 case "v1.8.5": // Released 2026-07-17: No major database changes.
-                case "v1.8.6": // Released 2026-09-22: No major database changes.
+                case "v1.8.6": // Released 2026-09-22: Adding new configuration key for Duties and Taxes for international shipments.
+
+                    $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES', [
+                        'configuration_title' => 'USPS Duties and Taxes (International shipments only)',
+                        'configuration_value' => 'No',
+                        'configuration_description' => 'Do you want to enable duties and taxes calculation for international shipments? You will be ultimately responsible for remitting the duties to the post office. (Depending on the destination country, you may have to pay the duties first at shipment.) For this to work, the module will send the contents of the cart with the true value of the order to the USPS to estimate taxes.',
+                        'set_function' => 'zen_cfg_select_option([\'Yes\', \'No\'], ',
+                        'configuration_group_id' => 6,
+                        'sort_order' => 0,
+                        'date_added' => 'now()'
+                    ]);
+                    
+                    $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES_PADDING', [
+                        'configuration_title' => 'USPS Duties and Taxes Padding (International shipments only)',
+                        'configuration_value' => '',
+                        'configuration_description' => 'Enter a percentage (numbers only, do not enter the percentage sign) to add to the duties and taxes calculation for international shipments (if any). This is to help cover any potential underestimation of duties and taxes by the USPS. (For example, if you enter 10, the module will add 10% to the estimated duties and taxes which will be added into the calculation of postage.)',
+                        'set_function' => '',
+                        'configuration_group_id' => 6,
+                        'sort_order' => 0,
+                        'date_added' => 'now()'
+                    ]);
+
+                    $this->addConfigurationKey('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER', [
+                        'configuration_title' => 'HS Tariff Number (International shipments only)',
+                        'configuration_value' => '',
+                        'configuration_description' => 'Enter the HS Tariff Number that best describes the average inventory of your store. This is used to calculate duties and taxes for international shipments. (If you do not know your HS Tariff Number, you can find it at <a href="https://hts.usitc.gov/current" target="_blank">https://hts.usitc.gov/current</a>.) This is optional, but can help in the calculation of tariffs due.',
+                        'configuration_group_id' => 6,
+                        'sort_order' => 0,
+                        'date_added' => 'now()'
+                    ]);
+
                     break;
             }
 
@@ -2552,13 +2639,9 @@ class uspsr extends base
             $services_ltr_dmst = array_filter(explode(', ', MODULE_SHIPPING_USPSR_DMST_LETTER_SERVICES));
             $services_ltr_intl = array_filter(explode(', ', MODULE_SHIPPING_USPSR_INTL_LETTER_SERVICES));
             
-            if (in_array(930, $services_ltr_dmst)) {
-                $services_ltr_dmst[] = 931;
-            }
-
-            if (in_array(930, $services_ltr_intl)) {
-                $services_ltr_intl[] = 931;
-            }
+            // Add both insurances, just in case
+            if (in_array(930, $services_ltr_dmst)) $services_ltr_dmst[] = 931;
+            if (in_array(930, $services_ltr_intl)) $services_ltr_intl[] = 931;
 
             $services_ltr_dmst = array_values(array_filter(array_map('intval', $services_ltr_dmst), function ($service) {
                 return $service > 0; // Keep only positive integers
@@ -2676,6 +2759,7 @@ class uspsr extends base
             }
 
 
+
             $pkg_body = [
                 "originZIPCode" => uspsr_validate_zipcode(SHIPPING_ORIGIN_ZIP),
                 "foreignPostalCode" => $order->delivery['postcode'],
@@ -2685,9 +2769,70 @@ class uspsr extends base
                 'width' => $this->dimensions['pkg_width'],
                 'height' => $this->dimensions['pkg_height'],
                 "priceType" => strtoupper(MODULE_SHIPPING_USPSR_PRICING),
-                "mailClass" => $mailClass, // Do not change this. There is no "mailClass" on the International API, so we have to pull all of them.
-                'itemValue' => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $this->shipment_value : 5),
+                "mailClass" => $mailClass, // Do not change this. There is no "mailClasses" on the International API, so we have to pull all of them.
+                'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && MODULE_SHIPPING_USPSR_DUTIES == 'No') ? $this->shipment_value : 5),
             ];
+
+            if (MODULE_SHIPPING_USPSR_DUTIES == 'Yes') {
+                $pkg_body['requestDutiesTaxesFees'] = true;
+
+                $pkg_body['destinationCity'] = $order->delivery['city'] ?? "Town"; // USPS API requires a city, so if there is no city, send "Town" as the value.
+
+                // Destination State is optional but it only takes TWO letter codes. So if there is no code, leave it blank.
+                if (isset($order->delivery['zone_id']) && $order->delivery['zone_id'] > 0) {
+                    $pkg_body['destinationState'] = zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id']);
+                } else {
+                    $pkg_body['destinationState'] = "XX"; // USPS API MIGHT need a code, so if there is no state, send "XX" as the value.
+                }
+        
+                // Assign the would be Tariff Number to a variable. 
+                $hsTariffNumber = MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER;
+                
+                // Send no more than 30 items. If there are more than 30 items, just send the total.
+                if (sizeof($order->products) <= 30) {
+                    foreach ($order->products as $product) {
+                        $item = [
+                            'itemId' => (string)$product['id'], // This can be the Model or the ID# but since there will never be a duplicate ID in the cart, we'll use the ID#.
+
+                            // These have to be escaped at they are sent as a string from the $product object. If they are not escaped, the USPS API will error out.
+                            'itemQuantity'  => (float)$product['qty'], 
+                            'itemValue'     => round((float)$product['price'], 2),
+                            'weight'        => (float)$product['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
+                        ];
+
+                        // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
+                        if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
+
+                        $pkg_body['items'][] = $item;
+                    }
+
+                } else { // Since there are more than 30 line items, just send the total of... everything.
+
+                    $orderQuantity = 0;
+                    $orderValue = 0;
+                    $orderWeight = 0;
+
+                    foreach ($order->products as $product) {
+                        $orderValue += (float)$product['price'] * (float)$product['qty'];
+                        $orderWeight += (float)$product['weight'] * (float)$product['qty'];
+                    }
+
+                    $item = [
+                        'itemId' => 'TOTAL', // We're just sending the total... So TOTAL.
+
+                        'itemQuantity'  => 1,  // Setting this as one, as there is only one TOTAL.
+                        'itemValue'     => round($orderValue, 2),
+                        'weight'        => $orderWeight * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
+                    ];
+
+                    // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
+                    if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
+
+                    $pkg_body['items'][] = $item;
+                    
+                }
+
+            }
 
             // Letter Request Body
             $ltr_body = [
