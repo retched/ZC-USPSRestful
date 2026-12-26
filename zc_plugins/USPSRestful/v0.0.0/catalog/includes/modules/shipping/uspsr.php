@@ -2853,65 +2853,25 @@ class uspsr extends base
                 'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && $this->duties == 'No') ? $this->shipment_value : 5),
             ];
 
-            if ($this->duties == 'Yes') {
+            // Without items there is nothing to work out the duties on, so don't ask for them.
+            $duties_items = ($this->duties == 'Yes') ? $this->_getDutiesItems($order->products) : [];
+
+            if (!empty($duties_items)) {
                 $pkg_body['requestDutiesTaxesFees'] = true;
 
-                $pkg_body['destinationCity'] = $order->delivery['city'] ?? "Town"; // USPS API requires a city, so if there is no city, send "Town" as the value.
+                // USPS API requires a city of 1 to 28 characters, so if there is no city, send "Town" as the value.
+                $city = trim((string)($order->delivery['city'] ?? ''));
+                $pkg_body['destinationCity'] = ($city === '') ? "Town" : mb_substr($city, 0, 28);
 
-                // Destination State is optional but it only takes TWO letter codes. So if there is no code, leave it blank.
+                // Destination State is optional but it only takes TWO character codes. ZenCart's own codes can be longer (all of the German
+                // ones are), and there is no code when the zone no longer exists. USPS API MIGHT need a code, so send "XX" as the value then.
+                $state = '';
                 if (isset($order->delivery['zone_id']) && $order->delivery['zone_id'] > 0) {
-                    $pkg_body['destinationState'] = zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id']);
-                } else {
-                    $pkg_body['destinationState'] = "XX"; // USPS API MIGHT need a code, so if there is no state, send "XX" as the value.
+                    $state = (string)zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id']);
                 }
-        
-                // Assign the would be Tariff Number to a variable. 
-                $hsTariffNumber = $this->hs_tariff_number;
-                
-                // Send no more than 30 items. If there are more than 30 items, just send the total.
-                if (sizeof($order->products) <= 30) {
-                    foreach ($order->products as $product) {
-                        $item = [
-                            'itemId' => (string)$product['id'], // This can be the Model or the ID# but since there will never be a duplicate ID in the cart, we'll use the ID#.
+                $pkg_body['destinationState'] = preg_match('/^\w{2}$/', $state) ? $state : "XX";
 
-                            // These have to be escaped at they are sent as a string from the $product object. If they are not escaped, the USPS API will error out.
-                            'itemQuantity'  => (float)$product['qty'], 
-                            'itemValue'     => round((float)$product['final_price'] + (float)($product['onetime_charges'] ?? 0) / max(1, (float)$product['qty']), 2),
-                            'weight'        => (float)$product['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
-                        ];
-
-                        // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
-                        if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
-
-                        $pkg_body['items'][] = $item;
-                    }
-
-                } else { // Since there are more than 30 line items, just send the total of... everything.
-
-                    $orderQuantity = 0;
-                    $orderValue = 0;
-                    $orderWeight = 0;
-
-                    foreach ($order->products as $product) {
-                        $orderValue += (float)$product['final_price'] * (float)$product['qty'] + (float)($product['onetime_charges'] ?? 0);
-                        $orderWeight += (float)$product['weight'] * (float)$product['qty'];
-                    }
-
-                    $item = [
-                        'itemId' => 'TOTAL', // We're just sending the total... So TOTAL.
-
-                        'itemQuantity'  => 1,  // Setting this as one, as there is only one TOTAL.
-                        'itemValue'     => round($orderValue, 2),
-                        'weight'        => $orderWeight * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
-                    ];
-
-                    // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
-                    if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
-
-                    $pkg_body['items'][] = $item;
-                    
-                }
-
+                $pkg_body['items'] = $duties_items;
             }
 
             // Letter Request Body
@@ -2975,6 +2935,82 @@ class uspsr extends base
             $this->notify('NOTIFY_SHIPPING_USPS_CUSTOM_TRANSIT_TIME', $this->uspsStandards);
 
         }
+    }
+
+    /**
+     * Builds the list of items that USPS works out the duties on.
+     *
+     * One value outside of the limits of the USPS API makes the whole request fail (and with it, every package rate),
+     * so anything that can't be sent as it is gets adjusted or left out here.
+     *
+     * @param array $products The products of the order
+     * @return array No more than 30 items. Empty if nothing in the order is shipped and has a value.
+     */
+    protected function _getDutiesItems(array $products)
+    {
+        $items = [];
+
+        foreach ($products as $product) {
+            // Virtual products and gift certificates aren't in the package. (Same test as in _calcCart.)
+            if ($product['products_virtual'] == 1 || preg_match('/^GIFT/i', $product['model'])) {
+                continue;
+            }
+
+            $quantity = (float)$product['qty'];
+            $value = (float)$product['final_price']; // Includes the price of the options, "price" doesn't.
+            $weight = (float)$product['weight'];
+            $onetime_charges = (float)($product['onetime_charges'] ?? 0);
+
+            // The quantity has to be at least 1, and one-time charges are for the whole line. In both cases, send the line as one item.
+            if ($quantity != floor($quantity) || $onetime_charges != 0) {
+                $value = $value * $quantity + $onetime_charges;
+                $weight *= $quantity;
+                $quantity = 1;
+            }
+
+            // The value has to be at least 0.01.
+            $value = round($value, 2);
+            if ($value < 0.01) {
+                continue;
+            }
+
+            $items[] = [
+                'itemId' => (string)(count($items) + 1), // Up to 20 letters or digits. The ID# of a product with options is longer, so use the line number.
+                'itemQuantity' => (int)$quantity,
+                'itemValue' => $value,
+                'weight' => $weight,
+            ];
+        }
+
+        // Send no more than 30 items. If there are more than 30 items, just send the total.
+        if (count($items) > 30) {
+            $total = ['itemId' => 'TOTAL', 'itemQuantity' => 1, 'itemValue' => 0, 'weight' => 0];
+
+            foreach ($items as $item) {
+                $total['itemValue'] += $item['itemValue'] * $item['itemQuantity'];
+                $total['weight'] += $item['weight'] * $item['itemQuantity'];
+            }
+
+            $total['itemValue'] = round($total['itemValue'], 2);
+            $items = [$total];
+        }
+
+        foreach ($items as $key => $item) {
+            // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
+            $items[$key]['weight'] = $item['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1);
+
+            // The weight is optional, but if it is sent, it has to be at least 0.001.
+            if ($items[$key]['weight'] < 0.001) {
+                unset($items[$key]['weight']);
+            }
+
+            // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
+            if (zen_not_null($this->hs_tariff_number)) {
+                $items[$key]['HSTariffNumber'] = $this->hs_tariff_number;
+            }
+        }
+
+        return $items;
     }
 
     protected function _makeStandardsCall($query)
