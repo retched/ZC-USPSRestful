@@ -781,6 +781,7 @@ class uspsr extends base
                     // For packages, cycle through and add the services. (For letters, the price is baked into the request and result. Don't do it.)
                     $servicesList = '';
                     $extraServices = 0;
+                    $orderDuties = 0;
                     if (strpos($method_item['method'], "First-Class") === FALSE) {
                         $method_name   = $method_item['method'];
                         $method_labels = [];        // tracks names of extra services
@@ -794,7 +795,12 @@ class uspsr extends base
                                      $method_price += $padding;
                                 }
 
-                                $extraServices += $method_price;
+                                // The duties (371) are for all of the items in the order, so they are kept apart from the charges for each box.
+                                if ($s == 371) {
+                                    $orderDuties += $method_price;
+                                } else {
+                                    $extraServices += $method_price;
+                                }
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
@@ -816,10 +822,13 @@ class uspsr extends base
                     // So this "restores" the quote to the full weight by multiplying the number of boxes.
                     $price *= $shipping_num_boxes;
 
+                    // The duties are for the whole order, so they are added once.
+                    $price += $orderDuties;
+
                     // Handling for using USPS as a whole. (If done on a box by box basis, multiple by that. Otherwise, times 1)
                     $price += $usps_handling_fee * (MODULE_SHIPPING_USPSR_HANDLING_METHOD === 'Box' ? $shipping_num_boxes : 1);
                     
-                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + (Overall USPS Handling Fee * number of boxes OR 1)
+                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + Duties for the order + (Overall USPS Handling Fee * number of boxes OR 1)
                     // Okay, we have the methods, we have the quotes: start building.
 
 
@@ -854,8 +863,8 @@ class uspsr extends base
                         // If everything checks out... Add it to the 
                         $build_quotes[] = $quotes;
                         $quote_message .= "\n" . 'Adding option : ' . $quotes['title'] . "\n";
-                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . "\n";
-                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) : " . $currencies->format($price) . "\n";
+                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . " , Duties: " . $currencies->format($orderDuties) . "\n";
+                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) + Duties : " . $currencies->format($price) . "\n";
 
                         // Is this a US shipment or an international shipment?
                         if ($this->is_us_shipment) {
