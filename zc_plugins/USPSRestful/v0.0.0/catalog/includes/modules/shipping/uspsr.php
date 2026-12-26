@@ -2422,25 +2422,6 @@ class uspsr extends base
                     break;
             }
 
-            // Create a log file saying the module was installed.
-            $this->debug_filename = DIR_FS_LOGS . '/SHIP_uspsr_Debug_UPGRADE_' . (IS_ADMIN_FLAG ? 'adm_' : '') . date('Ymd_His') . '.log';
-
-            $message = 'The USPS RESTful Shipping Module was upgraded on ' . date('Y-m-d H:i:s') . '.' . "\n\n";;
-
-            $message .= "USPSRestful Configuration Report - Upgrade\n";
-            $message .= "=========================================================\n";
-            $message .= 'USPSr build: ' . MODULE_SHIPPING_USPSR_VERSION . " -> " . self::USPSR_CURRENT_VERSION . "\n";
-            $message .= 'ZenCart Version: ' . PROJECT_VERSION_MAJOR . "." . PROJECT_VERSION_MINOR . "\n";
-            $message .= 'PHP Version: ' . PHP_VERSION . "\n";
-            $message .= 'Installation Method: ' . (defined('MODULE_SHIPPING_USPSR_INSTALL') ? 'Encapsulated' : 'Manual') . "\n\n";
-
-            foreach ($changes as $change) {
-                $message .= " - " . $change . "\n";
-            }
-
-            $this->uspsrDebug($message, true);
-
-
             // After all this, update the modules version number as necessary.
             $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_VERSION', [
                 'configuration_value' => self::USPSR_CURRENT_VERSION,
@@ -2490,9 +2471,27 @@ class uspsr extends base
                         'configuration_value' => implode(", ", $config_methods),
                         'set_function' => 'zen_cfg_uspsr_services([\'First-Class Mail Letter\',\'USPS Ground Advantage\', \'USPS Ground Advantage Cubic\', \'Media Mail\', \'Connect Local Machinable DDU\', \'Connect Local Machinable DDU Flat Rate Box\', \'Connect Local Machinable DDU Small Flat Rate Bag\', \'Connect Local Machinable DDU Large Flat Rate Bag\', \'Priority Mail\', \'Priority Mail Cubic\', \'Priority Mail Flat Rate Envelope\', \'Priority Mail Padded Flat Rate Envelope\', \'Priority Mail Legal Flat Rate Envelope\', \'Priority Mail Small Flat Rate Box\', \'Priority Mail Medium Flat Rate Box\', \'Priority Mail Large Flat Rate Box\', \'Priority Mail Large Flat Rate APO/FPO/DPO\', \'Priority Mail Express\', \'Priority Mail Express Flat Rate Envelope\', \'Priority Mail Express Padded Flat Rate Envelope\', \'Priority Mail Express Legal Flat Rate Envelope\', \'First-Class Mail International Letter\', \'First-Class Package International Service Machinable ISC Single-piece\', \'Priority Mail International ISC Single-piece\', \'Priority Mail International ISC Flat Rate Envelope\', \'Priority Mail International Machinable ISC Padded Flat Rate Envelope\', \'Priority Mail International ISC Legal Flat Rate Envelope\', \'Priority Mail International Machinable ISC Small Flat Rate Box\', \'Priority Mail International Machinable ISC Medium Flat Rate Box\', \'Priority Mail International Machinable ISC Large Flat Rate Box\', \'Priority Mail Express International ISC Single-piece\', \'Priority Mail Express International ISC Flat Rate Envelope\', \'Priority Mail Express International ISC Legal Flat Rate Envelope\', \'Priority Mail Express International ISC Padded Flat Rate Envelope\'], ',
                     ]);
-
+                    $changes[] = 'Added First-Class Mail International Letter to MODULE_SHIPPING_USPSR_TYPES';
                 }
             }
+
+            // Create a log file saying the module was installed.
+            $this->debug_filename = DIR_FS_LOGS . '/SHIP_uspsr_Debug_UPGRADE_' . (IS_ADMIN_FLAG ? 'adm_' : '') . date('Ymd_His') . '.log';
+
+            $message = 'The USPS RESTful Shipping Module was upgraded on ' . date('Y-m-d H:i:s') . '.' . "\n\n";;
+
+            $message .= "USPSRestful Configuration Report - Upgrade\n";
+            $message .= "=========================================================\n";
+            $message .= 'USPSr build: ' . MODULE_SHIPPING_USPSR_VERSION . " -> " . self::USPSR_CURRENT_VERSION . "\n";
+            $message .= 'ZenCart Version: ' . PROJECT_VERSION_MAJOR . "." . PROJECT_VERSION_MINOR . "\n";
+            $message .= 'PHP Version: ' . PHP_VERSION . "\n";
+            $message .= 'Installation Method: ' . (defined('MODULE_SHIPPING_USPSR_INSTALL') ? 'Encapsulated' : 'Manual') . "\n\n";
+
+            foreach ($changes as $change) {
+                $message .= " - " . $change . "\n";
+            }
+
+            $this->uspsrDebug($message, true);
 
             $messageStack->add_session(sprintf(MODULE_SHIPPING_USPSR_UPGRADE_SUCCESS, self::USPSR_CURRENT_VERSION), 'success');
 

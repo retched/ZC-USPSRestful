@@ -71,6 +71,10 @@ class ScriptedInstaller extends ScriptedInstallBase
             'MODULE_SHIPPING_USPSR_TYPES',
             'MODULE_SHIPPING_USPSR_VERSION',
             'MODULE_SHIPPING_USPSR_ZONE',
+            'MODULE_SHIPPING_USPSR_DUTIES',
+            'MODULE_SHIPPING_USPSR_DUTIES_PADDING',
+            'MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER',
+            
     ];
     
     protected function executeInstall()
