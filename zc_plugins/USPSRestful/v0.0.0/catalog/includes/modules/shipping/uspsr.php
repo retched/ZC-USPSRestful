@@ -61,6 +61,13 @@ class uspsr extends base
 
     protected $debug_enabled = FALSE, $typeCheckboxesSelected = [], $debug_filename, $bearerToken, $bearerExpiration = 0, $quote_weight, $_check, $machinable, $shipment_value = 0, $insured_value = 0, $uninsured_value = 0, $orders_tax = 0, $items_weight = 0, $is_us_shipment, $is_apo_dest = FALSE, $usps_countries, $enable_media_mail;
     protected $api_base = 'https://apis.usps.com/';
+
+    /**
+     * The duties settings. They were added in v1.9.0 and don't exist on an upgraded store until
+     * an admin opens Modules > Shipping, so these defaults apply until then.
+     */
+    protected $duties = 'No', $duties_padding = '', $hs_tariff_number = '';
+
     protected $_standard, $ltrQuote, $pkgQuote, $uspsStandards, $uspsLetter, $dimensions = [], $errors = [];
 
 
@@ -197,6 +204,10 @@ class uspsr extends base
         //
         $this->debug_enabled = (MODULE_SHIPPING_USPSR_DEBUG_MODE !== '--none--');
         $this->debug_filename = DIR_FS_LOGS . '/SHIP_uspsr_Debug_' . (IS_ADMIN_FLAG ? 'adm_' : '') . date('Ymd_His') . '.log';
+
+        if (defined('MODULE_SHIPPING_USPSR_DUTIES')) $this->duties = MODULE_SHIPPING_USPSR_DUTIES;
+        if (defined('MODULE_SHIPPING_USPSR_DUTIES_PADDING')) $this->duties_padding = MODULE_SHIPPING_USPSR_DUTIES_PADDING;
+        if (defined('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER')) $this->hs_tariff_number = trim(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER);
 
         $this->typeCheckboxesSelected = explode(', ', MODULE_SHIPPING_USPSR_TYPES);
         
@@ -779,7 +790,7 @@ class uspsr extends base
                                 $method_price = $lookup[$method_name]['extraService'][$s]['price'];
 
                                 if ($s == 370 || $s == 371) {
-                                     $padding = ((float)MODULE_SHIPPING_USPSR_DUTIES_PADDING / 100) * $method_price;
+                                     $padding = ((float)$this->duties_padding / 100) * $method_price;
                                      $method_price += $padding;
                                 }
 
@@ -1894,9 +1905,9 @@ class uspsr extends base
         $message .= 'Uninsurable Portion: ' . $currencies->format($this->uninsured_value) . "\n";
         $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
 
-        $message .= 'Duties and Taxes Calculation: ' . MODULE_SHIPPING_USPSR_DUTIES . "\n";
-        $message .= 'Duties and Taxes Padding: ' . (zen_not_null(MODULE_SHIPPING_USPSR_DUTIES_PADDING) ? (float)MODULE_SHIPPING_USPSR_DUTIES_PADDING . "%" : "0%") . "\n";
-        $message .= 'HS Tariff Number: ' . (zen_not_null(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER) ? MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER : '--None/Not Set--') . "\n";
+        $message .= 'Duties and Taxes Calculation: ' . $this->duties . "\n";
+        $message .= 'Duties and Taxes Padding: ' . (zen_not_null($this->duties_padding) ? (float)$this->duties_padding . "%" : "0%") . "\n";
+        $message .= 'HS Tariff Number: ' . (zen_not_null($this->hs_tariff_number) ? $this->hs_tariff_number : '--None/Not Set--') . "\n";
 
 
         $this->uspsrDebug($message);
@@ -2830,10 +2841,10 @@ class uspsr extends base
                 'height' => $this->dimensions['pkg_height'],
                 "priceType" => strtoupper(MODULE_SHIPPING_USPSR_PRICING),
                 "mailClass" => $mailClass, // Do not change this. There is no "mailClasses" on the International API, so we have to pull all of them.
-                'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && MODULE_SHIPPING_USPSR_DUTIES == 'No') ? $this->shipment_value : 5),
+                'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && $this->duties == 'No') ? $this->shipment_value : 5),
             ];
 
-            if (MODULE_SHIPPING_USPSR_DUTIES == 'Yes') {
+            if ($this->duties == 'Yes') {
                 $pkg_body['requestDutiesTaxesFees'] = true;
 
                 $pkg_body['destinationCity'] = $order->delivery['city'] ?? "Town"; // USPS API requires a city, so if there is no city, send "Town" as the value.
@@ -2846,7 +2857,7 @@ class uspsr extends base
                 }
         
                 // Assign the would be Tariff Number to a variable. 
-                $hsTariffNumber = MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER;
+                $hsTariffNumber = $this->hs_tariff_number;
                 
                 // Send no more than 30 items. If there are more than 30 items, just send the total.
                 if (sizeof($order->products) <= 30) {
