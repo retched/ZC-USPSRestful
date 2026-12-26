@@ -2867,7 +2867,7 @@ class uspsr extends base
                 // ones are), and there is no code when the zone no longer exists. USPS API MIGHT need a code, so send "XX" as the value then.
                 $state = '';
                 if (isset($order->delivery['zone_id']) && $order->delivery['zone_id'] > 0) {
-                    $state = (string)zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id']);
+                    $state = (string)zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id'], '');
                 }
                 $pkg_body['destinationState'] = preg_match('/^\w{2}$/', $state) ? $state : "XX";
 
