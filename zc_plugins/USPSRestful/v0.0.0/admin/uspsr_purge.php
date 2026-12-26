@@ -51,7 +51,7 @@ $file_list = [
 ];
 
 // Only proceed with the uninstallation if the form was submitted with the correct action.
-if (isset($_GET['action']) && $_GET['action'] === 'confirm' && $_POST['validate'] == '1') {
+if (isset($_GET['action']) && $_GET['action'] === 'confirm' && isset($_POST['validate']) && $_POST['validate'] == '1') {
 
     // FIRST: clear the traditional files out from the list above.
     foreach ($file_list as $file) {
@@ -79,7 +79,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'confirm' && $_POST['validate'
     $module_listing = $db->Execute("SELECT configuration_value FROM " . TABLE_CONFIGURATION . " WHERE configuration_key = 'MODULE_SHIPPING_INSTALLED'");
     if ($module_listing->RecordCount() > 0) {
         $current_value = $module_listing->fields['configuration_value'];
-        $new_value = preg_replace("/uspsr\.php;?/", '', $module_listing->fields['configuration_value']);
+        $new_value = trim(preg_replace("/uspsr\.php;?/", '', $module_listing->fields['configuration_value']), ';');
         $db->Execute("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '" . zen_db_input($new_value) . "' WHERE configuration_key = 'MODULE_SHIPPING_INSTALLED'");
     }
 
