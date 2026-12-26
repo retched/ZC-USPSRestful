@@ -284,6 +284,7 @@ function zen_cfg_uspsr_extraservices($destination, $key_value, $key = '')
     // Establish a list of codes.
     // Format: (API Code) => ['Name of Service', Bitfield (0 = Nope, 1 = Domestic Pkg, 2 = International Pkg, 4 = Domestic Letters, 8 = International Letters)]
     $options = [
+        370 => ['Prepaid Duties, Taxes, and Fees', 2],
         930 => ['Insurance', 1 + 2 + 4],
         925 => ['Priority Mail Express Merchandise Insurance', 1],
         923 => ['Adult Signature Restricted Delivery', 1],
@@ -374,6 +375,7 @@ function zen_cfg_uspsr_extraservices_display($key_value)
         934 => 'Insurance Restricted Delivery',
         856 => 'Live Animal Transportation Fee',
         857 => 'Hazardous Materials',
+        370 => 'Prepaid Duties, Taxes, and Fees',
     ];
 
     if (!empty($key_values)) {
