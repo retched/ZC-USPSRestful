@@ -2904,6 +2904,17 @@ class uspsr extends base
             // Send pkg_body to make pkgQuote.
             $this->pkgQuote = $this->_makeQuotesCall($pkg_body, 'package-intl');
 
+            // USPS refuses the whole request, not just the duties, for a country where it takes no prepaid duties (030031, Japan or Australia)
+            // and for Canada without a province (030029). Ask again without the duties, so there are still rates to show.
+            if (!empty($duties_items)) {
+                $refused = json_decode((string)$this->pkgQuote, TRUE);
+                if (in_array($refused['error']['errors'][0]['code'] ?? '', ['030029', '030031'], TRUE)) {
+                    $this->uspsrDebug('USPS takes no prepaid duties for this address. Asking again without them.');
+                    unset($pkg_body['requestDutiesTaxesFees'], $pkg_body['destinationCity'], $pkg_body['destinationState'], $pkg_body['items']);
+                    $this->pkgQuote = $this->_makeQuotesCall($pkg_body, 'package-intl');
+                }
+            }
+
             // If the order is heaver than 15.994 oz, don't make a letter request. The USPS API will return a guaranteed error if the weight is over 15.994 oz.
             if ($this->quote_weight <= 0.999625) {
                 $this->ltrQuote = $this->_makeQuotesCall($ltr_body, 'letters-intl');
