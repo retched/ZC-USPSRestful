@@ -2876,7 +2876,7 @@ class uspsr extends base
 
                             // These have to be escaped at they are sent as a string from the $product object. If they are not escaped, the USPS API will error out.
                             'itemQuantity'  => (float)$product['qty'], 
-                            'itemValue'     => round((float)$product['price'], 2),
+                            'itemValue'     => round((float)$product['final_price'] + (float)($product['onetime_charges'] ?? 0) / max(1, (float)$product['qty']), 2),
                             'weight'        => (float)$product['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
                         ];
 
@@ -2893,7 +2893,7 @@ class uspsr extends base
                     $orderWeight = 0;
 
                     foreach ($order->products as $product) {
-                        $orderValue += (float)$product['price'] * (float)$product['qty'];
+                        $orderValue += (float)$product['final_price'] * (float)$product['qty'] + (float)($product['onetime_charges'] ?? 0);
                         $orderWeight += (float)$product['weight'] * (float)$product['qty'];
                     }
 
