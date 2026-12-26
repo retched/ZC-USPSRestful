@@ -782,7 +782,7 @@ class uspsr extends base
                     $servicesList = '';
                     $extraServices = 0;
                     $orderDuties = 0;
-                    if (strpos($method_item['method'], "First-Class") === FALSE) {
+                    if (strpos($method_item['method'], "First-Class Mail") === FALSE) {
                         $method_name   = $method_item['method'];
                         $method_labels = [];        // tracks names of extra services
 
