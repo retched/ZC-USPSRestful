@@ -66,7 +66,7 @@ $module_listing = $db->Execute("SELECT configuration_value FROM " . TABLE_CONFIG
 // Shouldn't be empty... there SHOULD be a key returned as it's part of ZenCart's base install... but...
 // we're going to remove the uspsr.php; bit of it.
 if (!empty($module_listing->fields['configuration_value'])) {
-    $updated_listing = preg_replace("/uspsr\.php;?/", '', $module_listing->fields['configuration_value']);
+    $updated_listing = trim(preg_replace("/uspsr\.php;?/", '', $module_listing->fields['configuration_value']), ';');
 
     // Add it back
     $db->Execute("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value='" . $updated_listing . "' WHERE configuration_key = 'MODULE_SHIPPING_INSTALLED'");

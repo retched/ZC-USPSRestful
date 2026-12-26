@@ -61,6 +61,13 @@ class uspsr extends base
 
     protected $debug_enabled = FALSE, $typeCheckboxesSelected = [], $debug_filename, $bearerToken, $bearerExpiration = 0, $quote_weight, $_check, $machinable, $shipment_value = 0, $insured_value = 0, $uninsured_value = 0, $orders_tax = 0, $items_weight = 0, $is_us_shipment, $is_apo_dest = FALSE, $usps_countries, $enable_media_mail;
     protected $api_base = 'https://apis.usps.com/';
+
+    /**
+     * The duties settings. They were added in v1.9.0 and don't exist on an upgraded store until
+     * an admin opens Modules > Shipping, so these defaults apply until then.
+     */
+    protected $duties = 'No', $duties_padding = '', $hs_tariff_number = '';
+
     protected $_standard, $ltrQuote, $pkgQuote, $uspsStandards, $uspsLetter, $dimensions = [], $errors = [];
 
 
@@ -197,6 +204,10 @@ class uspsr extends base
         //
         $this->debug_enabled = (MODULE_SHIPPING_USPSR_DEBUG_MODE !== '--none--');
         $this->debug_filename = DIR_FS_LOGS . '/SHIP_uspsr_Debug_' . (IS_ADMIN_FLAG ? 'adm_' : '') . date('Ymd_His') . '.log';
+
+        if (defined('MODULE_SHIPPING_USPSR_DUTIES')) $this->duties = MODULE_SHIPPING_USPSR_DUTIES;
+        if (defined('MODULE_SHIPPING_USPSR_DUTIES_PADDING')) $this->duties_padding = MODULE_SHIPPING_USPSR_DUTIES_PADDING;
+        if (defined('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER')) $this->hs_tariff_number = trim(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER);
 
         $this->typeCheckboxesSelected = explode(', ', MODULE_SHIPPING_USPSR_TYPES);
         
@@ -770,7 +781,8 @@ class uspsr extends base
                     // For packages, cycle through and add the services. (For letters, the price is baked into the request and result. Don't do it.)
                     $servicesList = '';
                     $extraServices = 0;
-                    if (strpos($method_item['method'], "First-Class") === FALSE) {
+                    $orderDuties = 0;
+                    if (strpos($method_item['method'], "First-Class Mail") === FALSE) {
                         $method_name   = $method_item['method'];
                         $method_labels = [];        // tracks names of extra services
 
@@ -779,11 +791,16 @@ class uspsr extends base
                                 $method_price = $lookup[$method_name]['extraService'][$s]['price'];
 
                                 if ($s == 370 || $s == 371) {
-                                     $padding = ((float)MODULE_SHIPPING_USPSR_DUTIES_PADDING / 100) * $method_price;
+                                     $padding = ((float)$this->duties_padding / 100) * $method_price;
                                      $method_price += $padding;
                                 }
 
-                                $extraServices += $method_price;
+                                // The duties (371) are for all of the items in the order, so they are kept apart from the charges for each box.
+                                if ($s == 371) {
+                                    $orderDuties += $method_price;
+                                } else {
+                                    $extraServices += $method_price;
+                                }
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
@@ -805,10 +822,13 @@ class uspsr extends base
                     // So this "restores" the quote to the full weight by multiplying the number of boxes.
                     $price *= $shipping_num_boxes;
 
+                    // The duties are for the whole order, so they are added once.
+                    $price += $orderDuties;
+
                     // Handling for using USPS as a whole. (If done on a box by box basis, multiple by that. Otherwise, times 1)
                     $price += $usps_handling_fee * (MODULE_SHIPPING_USPSR_HANDLING_METHOD === 'Box' ? $shipping_num_boxes : 1);
                     
-                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + (Overall USPS Handling Fee * number of boxes OR 1)
+                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + Duties for the order + (Overall USPS Handling Fee * number of boxes OR 1)
                     // Okay, we have the methods, we have the quotes: start building.
 
 
@@ -816,7 +836,7 @@ class uspsr extends base
 
                     $quotes = [
                         'id' => 'usps'.$m,
-                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . ((isset($servicesList[370]) || isset($servicesList[371])) ? " + Duties Paid" : ""),
+                        'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . (isset($servicesList[371]) ? " + Duties Paid" : ""),
                         'cost' => $price,
                         'mailClass' => $lookup[$method_item['method']]['mailClass'],
                         'servicesAdded' => $servicesList, // For debugging
@@ -843,8 +863,8 @@ class uspsr extends base
                         // If everything checks out... Add it to the 
                         $build_quotes[] = $quotes;
                         $quote_message .= "\n" . 'Adding option : ' . $quotes['title'] . "\n";
-                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . "\n";
-                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) : " . $currencies->format($price) . "\n";
+                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . " , Duties: " . $currencies->format($orderDuties) . "\n";
+                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) + Duties : " . $currencies->format($price) . "\n";
 
                         // Is this a US shipment or an international shipment?
                         if ($this->is_us_shipment) {
@@ -1894,9 +1914,9 @@ class uspsr extends base
         $message .= 'Uninsurable Portion: ' . $currencies->format($this->uninsured_value) . "\n";
         $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
 
-        $message .= 'Duties and Taxes Calculation: ' . MODULE_SHIPPING_USPSR_DUTIES . "\n";
-        $message .= 'Duties and Taxes Padding: ' . (zen_not_null(MODULE_SHIPPING_USPSR_DUTIES_PADDING) ? (float)MODULE_SHIPPING_USPSR_DUTIES_PADDING . "%" : "0%") . "\n";
-        $message .= 'HS Tariff Number: ' . (zen_not_null(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER) ? MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER : '--None/Not Set--') . "\n";
+        $message .= 'Duties and Taxes Calculation: ' . $this->duties . "\n";
+        $message .= 'Duties and Taxes Padding: ' . (zen_not_null($this->duties_padding) ? (float)$this->duties_padding . "%" : "0%") . "\n";
+        $message .= 'HS Tariff Number: ' . (zen_not_null($this->hs_tariff_number) ? $this->hs_tariff_number : '--None/Not Set--') . "\n";
 
 
         $this->uspsrDebug($message);
@@ -2830,68 +2850,28 @@ class uspsr extends base
                 'height' => $this->dimensions['pkg_height'],
                 "priceType" => strtoupper(MODULE_SHIPPING_USPSR_PRICING),
                 "mailClass" => $mailClass, // Do not change this. There is no "mailClasses" on the International API, so we have to pull all of them.
-                'itemValue' => ((MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" && MODULE_SHIPPING_USPSR_DUTIES == 'No') ? $this->shipment_value : 5),
+                'itemValue' => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $this->shipment_value : 5),
             ];
 
-            if (MODULE_SHIPPING_USPSR_DUTIES == 'Yes') {
+            // Without items there is nothing to work out the duties on, so don't ask for them.
+            $duties_items = ($this->duties == 'Yes') ? $this->_getDutiesItems($order->products) : [];
+
+            if (!empty($duties_items)) {
                 $pkg_body['requestDutiesTaxesFees'] = true;
 
-                $pkg_body['destinationCity'] = $order->delivery['city'] ?? "Town"; // USPS API requires a city, so if there is no city, send "Town" as the value.
+                // USPS API requires a city of 1 to 28 characters, so if there is no city, send "Town" as the value.
+                $city = trim((string)($order->delivery['city'] ?? ''));
+                $pkg_body['destinationCity'] = ($city === '') ? "Town" : mb_substr($city, 0, 28);
 
-                // Destination State is optional but it only takes TWO letter codes. So if there is no code, leave it blank.
+                // Destination State is optional but it only takes TWO character codes. ZenCart's own codes can be longer (all of the German
+                // ones are), and there is no code when the zone no longer exists. USPS API MIGHT need a code, so send "XX" as the value then.
+                $state = '';
                 if (isset($order->delivery['zone_id']) && $order->delivery['zone_id'] > 0) {
-                    $pkg_body['destinationState'] = zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id']);
-                } else {
-                    $pkg_body['destinationState'] = "XX"; // USPS API MIGHT need a code, so if there is no state, send "XX" as the value.
+                    $state = (string)zen_get_zone_code($order->delivery['country_id'], $order->delivery['zone_id'], '');
                 }
-        
-                // Assign the would be Tariff Number to a variable. 
-                $hsTariffNumber = MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER;
-                
-                // Send no more than 30 items. If there are more than 30 items, just send the total.
-                if (sizeof($order->products) <= 30) {
-                    foreach ($order->products as $product) {
-                        $item = [
-                            'itemId' => (string)$product['id'], // This can be the Model or the ID# but since there will never be a duplicate ID in the cart, we'll use the ID#.
+                $pkg_body['destinationState'] = preg_match('/^\w{2}$/', $state) ? $state : "XX";
 
-                            // These have to be escaped at they are sent as a string from the $product object. If they are not escaped, the USPS API will error out.
-                            'itemQuantity'  => (float)$product['qty'], 
-                            'itemValue'     => round((float)$product['price'], 2),
-                            'weight'        => (float)$product['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
-                        ];
-
-                        // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
-                        if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
-
-                        $pkg_body['items'][] = $item;
-                    }
-
-                } else { // Since there are more than 30 line items, just send the total of... everything.
-
-                    $orderQuantity = 0;
-                    $orderValue = 0;
-                    $orderWeight = 0;
-
-                    foreach ($order->products as $product) {
-                        $orderValue += (float)$product['price'] * (float)$product['qty'];
-                        $orderWeight += (float)$product['weight'] * (float)$product['qty'];
-                    }
-
-                    $item = [
-                        'itemId' => 'TOTAL', // We're just sending the total... So TOTAL.
-
-                        'itemQuantity'  => 1,  // Setting this as one, as there is only one TOTAL.
-                        'itemValue'     => round($orderValue, 2),
-                        'weight'        => $orderWeight * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1), // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
-                    ];
-
-                    // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
-                    if (zen_not_null($hsTariffNumber)) $item['HSTariffNumber'] = trim($hsTariffNumber);
-
-                    $pkg_body['items'][] = $item;
-                    
-                }
-
+                $pkg_body['items'] = $duties_items;
             }
 
             // Letter Request Body
@@ -2955,6 +2935,82 @@ class uspsr extends base
             $this->notify('NOTIFY_SHIPPING_USPS_CUSTOM_TRANSIT_TIME', $this->uspsStandards);
 
         }
+    }
+
+    /**
+     * Builds the list of items that USPS works out the duties on.
+     *
+     * One value outside of the limits of the USPS API makes the whole request fail (and with it, every package rate),
+     * so anything that can't be sent as it is gets adjusted or left out here.
+     *
+     * @param array $products The products of the order
+     * @return array No more than 30 items. Empty if nothing in the order is shipped and has a value.
+     */
+    protected function _getDutiesItems(array $products)
+    {
+        $items = [];
+
+        foreach ($products as $product) {
+            // Virtual products and gift certificates aren't in the package. (Same test as in _calcCart.)
+            if ($product['products_virtual'] == 1 || preg_match('/^GIFT/i', $product['model'])) {
+                continue;
+            }
+
+            $quantity = (float)$product['qty'];
+            $value = (float)$product['final_price']; // Includes the price of the options, "price" doesn't.
+            $weight = (float)$product['weight'];
+            $onetime_charges = (float)($product['onetime_charges'] ?? 0);
+
+            // The quantity has to be at least 1, and one-time charges are for the whole line. In both cases, send the line as one item.
+            if ($quantity != floor($quantity) || $onetime_charges != 0) {
+                $value = $value * $quantity + $onetime_charges;
+                $weight *= $quantity;
+                $quantity = 1;
+            }
+
+            // The value has to be at least 0.01.
+            $value = round($value, 2);
+            if ($value < 0.01) {
+                continue;
+            }
+
+            $items[] = [
+                'itemId' => (string)(count($items) + 1), // Up to 20 letters or digits. The ID# of a product with options is longer, so use the line number.
+                'itemQuantity' => (int)$quantity,
+                'itemValue' => $value,
+                'weight' => $weight,
+            ];
+        }
+
+        // Send no more than 30 items. If there are more than 30 items, just send the total.
+        if (count($items) > 30) {
+            $total = ['itemId' => 'TOTAL', 'itemQuantity' => 1, 'itemValue' => 0, 'weight' => 0];
+
+            foreach ($items as $item) {
+                $total['itemValue'] += $item['itemValue'] * $item['itemQuantity'];
+                $total['weight'] += $item['weight'] * $item['itemQuantity'];
+            }
+
+            $total['itemValue'] = round($total['itemValue'], 2);
+            $items = [$total];
+        }
+
+        foreach ($items as $key => $item) {
+            // The USPS API only takes pounds, so if the weight is in kgs, convert it to pounds.
+            $items[$key]['weight'] = $item['weight'] * (SHIPPING_WEIGHT_UNITS === 'kgs' ? 2.20462 : 1);
+
+            // The weight is optional, but if it is sent, it has to be at least 0.001.
+            if ($items[$key]['weight'] < 0.001) {
+                unset($items[$key]['weight']);
+            }
+
+            // If the Tariff number is not empty, add it to the item array. (This is not error checked! The USPS API will error out if the Tariff Number is invalid, so make sure you enter a valid one!)
+            if (zen_not_null($this->hs_tariff_number)) {
+                $items[$key]['HSTariffNumber'] = $this->hs_tariff_number;
+            }
+        }
+
+        return $items;
     }
 
     protected function _makeStandardsCall($query)
