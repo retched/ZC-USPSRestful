@@ -13,9 +13,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ## [1.9.0] - 2026-12-26
 
+**MAJOR CHANGE** - The license of the module has been changed from GPLv3 to GPLv2. Not much different happens here but the license wasn't compatible with ZenCart's license as pointed out by the moderators. So I'm changing it to GPLv2 going forward.
+
 ### Added in 1.9.0
 
-- Added support for retrieving USPS DDP (Delivered Duties Paid). The module will now pull down the USPS quotes for paying tariffs/duties due in other countries. This amount will be added into the quotes for USPS International quote retrievals. Also supports sending a HS Tariff Number as well with the quote. (There is no way to categorize each item with its own HS Tariff Number without a major rewrite of the ZenCart code.) ([#147](https://github.com/retched/ZC-USPSRestful/pull/147))
+- Added support for retrieving USPS DDP (Delivered Duties Paid). The module will now pull down the USPS quotes for paying tariffs/duties due in other countries. This amount will be added into the quotes for USPS International quote retrievals. Also supports sending a HS Tariff Number as well with the quote. (There is no way to categorize each item with its own HS Tariff Number without a major rewrite of the ZenCart code.) ([#147](https://github.com/retched/ZC-USPSRestful/pull/147)) (As well as [#148](https://github.com/retched/ZC-USPSRestful/pull/148)(Thanks again dbltoe) and [#149](https://github.com/retched/ZC-USPSRestful/pull/149)(Thanks CcMarc))
 - Added an alternative text to the USPS logo image when displayed in the cart. ([#146](https://github.com/retched/ZC-USPSRestful/pull/146))
 - From now on after an upgrade, alongside with the Configuration Report, a list of the database key changes will be made to breakdown what was changed. (Typically if a configuration key was deleted, changed, or added.)
 
