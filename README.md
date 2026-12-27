@@ -11,7 +11,7 @@ This module will work with the most recent versions of ZenCart using PHP 7 (at l
 ## Module Version
 
 - Latest Release: [1.9.0](https://github.com/retched/ZC-USPSRestful/releases/latest)  
-  _Released December 26, 2026 for ZenCart 1.5.5, 1.5.6, 1.5.7, 1.5.8, 2.0.x, 2.1.0, 2.2.x._  
+  _Released December 27, 2026 for ZenCart 1.5.5, 1.5.6, 1.5.7, 1.5.8, 2.0.x, 2.1.0, 2.2.x._  
 
 ### Version/Release History
 
