@@ -799,7 +799,7 @@ class uspsr extends base
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
-                                $method_labels[$s] = $label . " (" . $currencies->format($method_price) . ($s == '370' || $s == '371' ? " w/ Padding: " . $currencies->format($padding) : "") . ")";
+                                $method_labels[$s] = $label . " (" . $currencies->format($method_price * $shipping_num_boxes) . ($s == '370' || $s == '371' ? " w/ Padding: " . $currencies->format($padding * $shipping_num_boxes) : "") . ")";
                             }
                         }
 
@@ -829,7 +829,7 @@ class uspsr extends base
                     $quotes = [
                         'id' => 'usps'.$m,
                         'title' => uspsr_filter_gibberish($lookup[$method_item['method']]['productName']) . (isset($servicesList[371]) ? " + Duties Paid" : ""),
-                        'cost' => $price,
+                        'cost' => round($price, 2),
                         'mailClass' => $lookup[$method_item['method']]['mailClass'],
                         'servicesAdded' => $servicesList, // For debugging
                     ];
