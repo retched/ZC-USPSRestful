@@ -781,7 +781,6 @@ class uspsr extends base
                     // For packages, cycle through and add the services. (For letters, the price is baked into the request and result. Don't do it.)
                     $servicesList = '';
                     $extraServices = 0;
-                    $orderDuties = 0;
                     if (strpos($method_item['method'], "First-Class Mail") === FALSE) {
                         $method_name   = $method_item['method'];
                         $method_labels = [];        // tracks names of extra services
@@ -795,12 +794,8 @@ class uspsr extends base
                                      $method_price += $padding;
                                 }
 
-                                // The duties (371) are for all of the items in the order, so they are kept apart from the charges for each box.
-                                if ($s == 371) {
-                                    $orderDuties += $method_price;
-                                } else {
-                                    $extraServices += $method_price;
-                                }
+                                // The duties (371) are those of one box with its share of the items, so they are a charge for each box as well.
+                                $extraServices += $method_price;
 
                                 // Add service name if available, otherwise fall back to the code
                                 $label = $lookup[$method_name]['extraService'][$s]['name'] ?? $s;
@@ -822,13 +817,10 @@ class uspsr extends base
                     // So this "restores" the quote to the full weight by multiplying the number of boxes.
                     $price *= $shipping_num_boxes;
 
-                    // The duties are for the whole order, so they are added once.
-                    $price += $orderDuties;
-
                     // Handling for using USPS as a whole. (If done on a box by box basis, multiple by that. Otherwise, times 1)
                     $price += $usps_handling_fee * (MODULE_SHIPPING_USPSR_HANDLING_METHOD === 'Box' ? $shipping_num_boxes : 1);
                     
-                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + Duties for the order + (Overall USPS Handling Fee * number of boxes OR 1)
+                    // Final Math: Price = ((Method Quote + Method Services (ie. Certified Mail, etc.) + Method Handling (the box on the far right of the method)) * the number of boxes) + (Overall USPS Handling Fee * number of boxes OR 1)
                     // Okay, we have the methods, we have the quotes: start building.
 
 
@@ -863,8 +855,8 @@ class uspsr extends base
                         // If everything checks out... Add it to the 
                         $build_quotes[] = $quotes;
                         $quote_message .= "\n" . 'Adding option : ' . $quotes['title'] . "\n";
-                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . " , Duties: " . $currencies->format($orderDuties) . "\n";
-                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) + Duties : " . $currencies->format($price) . "\n";
+                        $quote_message .= 'Price From Quote : ' . $currencies->format($lookup[$method_item['method']]['totalBasePrice']) . " , Method Handling : " . $currencies->format((float) $method_item['handling']) . " , Order Handling : " . $currencies->format($usps_handling_fee) . " , Extra Services: " . $currencies->format($extraServices) . "\n";
+                        $quote_message .= "Final Price (Quote + Handling + Order Handling + Services) * # of Boxes ($shipping_num_boxes) : " . $currencies->format($price) . "\n";
 
                         // Is this a US shipment or an international shipment?
                         if ($this->is_us_shipment) {
@@ -2617,7 +2609,7 @@ class uspsr extends base
 
     protected function _getQuote()
     {
-        global $order, $shipping_weight;
+        global $order, $shipping_weight, $shipping_num_boxes;
 
         $focus = '';
         /**
@@ -2854,7 +2846,7 @@ class uspsr extends base
             ];
 
             // Without items there is nothing to work out the duties on, so don't ask for them.
-            $duties_items = ($this->duties == 'Yes') ? $this->_getDutiesItems($order->products) : [];
+            $duties_items = ($this->duties == 'Yes') ? $this->_getDutiesItems($order->products, $shipping_num_boxes) : [];
 
             if (!empty($duties_items)) {
                 $pkg_body['requestDutiesTaxesFees'] = true;
@@ -2904,6 +2896,17 @@ class uspsr extends base
             // Send pkg_body to make pkgQuote.
             $this->pkgQuote = $this->_makeQuotesCall($pkg_body, 'package-intl');
 
+            // USPS refuses the whole request, not just the duties, for a country where it takes no prepaid duties (030031, Japan or Australia)
+            // and for Canada without a province (030029). Ask again without the duties, so there are still rates to show.
+            if (!empty($duties_items)) {
+                $refused = json_decode((string)$this->pkgQuote, TRUE);
+                if (in_array($refused['error']['errors'][0]['code'] ?? '', ['030029', '030031'], TRUE)) {
+                    $this->uspsrDebug('USPS takes no prepaid duties for this address. Asking again without them.');
+                    unset($pkg_body['requestDutiesTaxesFees'], $pkg_body['destinationCity'], $pkg_body['destinationState'], $pkg_body['items']);
+                    $this->pkgQuote = $this->_makeQuotesCall($pkg_body, 'package-intl');
+                }
+            }
+
             // If the order is heaver than 15.994 oz, don't make a letter request. The USPS API will return a guaranteed error if the weight is over 15.994 oz.
             if ($this->quote_weight <= 0.999625) {
                 $this->ltrQuote = $this->_makeQuotesCall($ltr_body, 'letters-intl');
@@ -2943,12 +2946,17 @@ class uspsr extends base
      * One value outside of the limits of the USPS API makes the whole request fail (and with it, every package rate),
      * so anything that can't be sent as it is gets adjusted or left out here.
      *
+     * The request is for one box, and so is the amount that comes back: next to the duties and taxes on the items, it holds a flat amount
+     * for the package and a percentage of its postage. So the items are the share of one box, and the amount counts for each box.
+     *
      * @param array $products The products of the order
+     * @param int $boxes The number of boxes that the order ships in
      * @return array No more than 30 items. Empty if nothing in the order is shipped and has a value.
      */
-    protected function _getDutiesItems(array $products)
+    protected function _getDutiesItems(array $products, $boxes = 1)
     {
         $items = [];
+        $boxes = max(1, (int)$boxes);
 
         foreach ($products as $product) {
             // Virtual products and gift certificates aren't in the package. (Same test as in _calcCart.)
@@ -2962,9 +2970,10 @@ class uspsr extends base
             $onetime_charges = (float)($product['onetime_charges'] ?? 0);
 
             // The quantity has to be at least 1, and one-time charges are for the whole line. In both cases, send the line as one item.
-            if ($quantity != floor($quantity) || $onetime_charges != 0) {
-                $value = $value * $quantity + $onetime_charges;
-                $weight *= $quantity;
+            // The same goes for an order in several boxes: one box gets its share of the line.
+            if ($quantity != floor($quantity) || $onetime_charges != 0 || $boxes > 1) {
+                $value = ($value * $quantity + $onetime_charges) / $boxes;
+                $weight = $weight * $quantity / $boxes;
                 $quantity = 1;
             }
 
@@ -2983,7 +2992,8 @@ class uspsr extends base
         }
 
         // Send no more than 30 items. If there are more than 30 items, just send the total.
-        if (count($items) > 30) {
+        // Send the total for items under the same HS Tariff Number as well: the EU charges its flat duty once per number, but USPS adds it for each item.
+        if (count($items) > 30 || (count($items) > 1 && zen_not_null($this->hs_tariff_number))) {
             $total = ['itemId' => 'TOTAL', 'itemQuantity' => 1, 'itemValue' => 0, 'weight' => 0];
 
             foreach ($items as $item) {
