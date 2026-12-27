@@ -60,6 +60,8 @@ function uspsr_someFunctionName($variables_if_needed = '', $some_boolean = TRUE)
 
 - When inserting comments, try to use the PHPDocumentor coding standard (also known as the [PHP DocBlock](https://docs.phpdoc.org/guide/getting-started/what-is-a-docblock.html) syntax). Otherwise, be as descriptive as you feel you need to be.
 
+
+
 ## License
 
-By contributing, you agree that your contributions will be licensed under its [GNU-GPL v3 License](https://choosealicense.com/licenses/gpl-3.0/). A copy of this license is found in the LICENSE file of this repository. In short, when you submit code changes, your submissions are understood to be under the same [GNU GPL-v3 License](http://choosealicense.com/licenses/gpl-v3/) that covers the project. Feel free to contact the maintainers if that's a concern.
+By contributing, you agree that your contributions will be licensed under its [GNU-GPL v2 License](https://choosealicense.com/licenses/gpl-2.0/). A copy of this license is found in the LICENSE file of this repository. In short, when you submit code changes, your submissions are understood to be under the same [GNU GPL-v2 License](http://choosealicense.com/licenses/gpl-v2/) that covers the project. Feel free to contact the maintainers if that's a concern.
