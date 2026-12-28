@@ -15,6 +15,8 @@ This module will work with the most recent versions of ZenCart using PHP 7 (at l
 
 ### Version/Release History
 
+- 1.9.1 (Tentative)
+  Fixes minor bug regarding versioning. Additionally, changes how tariffs are requested from USPS.
 - 1.9.0 [Download](https://github.com/retched/ZC-USPSRestful/releases/tag/v1.9.0)  
   Another attempt at speeding up the script by removing unneeded calls from the API. Made internal changes to logging. Added support Delivered Duties Paid (DDP) or tariffs to be added on to the cart.
 - 1.8.6 [Download](https://github.com/retched/ZC-USPSRestful/releases/tag/v1.8.6)  
