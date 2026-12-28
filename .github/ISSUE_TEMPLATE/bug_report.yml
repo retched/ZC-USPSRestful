@@ -38,8 +38,10 @@ body:
         - 1.8.3
         - 1.8.4
         - 1.8.5
+        - 1.8.6
+        - 1.9.0.0 (1.9.0)
         - 0.0.0 (pulled off of repo)
-      default: 24
+      default: 26
     validations:
       required: true
   - type: dropdown
