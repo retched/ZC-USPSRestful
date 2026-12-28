@@ -6,7 +6,7 @@
 
 This module provides ZenCart sellers the ability to offer United States Postal Service (USPS) shipping rates to their customers during checkout. This is done by pulling the rates directly from the USPS RestAPI.
 
-This module will work with the most recent versions of ZenCart using PHP 7 (at least PHP 7.1) or PHP 8. It has been tested with Zencart 1.5.5 and onward up to 2.1.0. (Should work with 2.2.x but hasn't been tested directly.)
+This module will work with the most recent versions of ZenCart using PHP 7 (at least PHP 7.1) or PHP 8 (including PHP 8.6). It has been tested with Zencart 1.5.5 and onward up to 3.0.0.
 
 ## Module Version
 
@@ -128,11 +128,16 @@ Only ZenCart versions 1.5.5 and onward work with the module. This module is NOT 
 | ZenCart 2.0.0 |  :x:<sup>1</sup>   | :white_check_mark: |
 | ZenCart 2.0.1 |  :x:<sup>1</sup>   | :white_check_mark: |
 | ZenCart 2.1.0 | :white_check_mark: | :white_check_mark: |
+| ZenCart 2.1.1 | :white_check_mark: | :white_check_mark: |
 | ZenCart 2.2.x | :white_check_mark: | :white_check_mark: |
+| ZenCart 2.3.0 | :white_check_mark: | :white_check_mark: |
+| ZenCart 2.3.0 | :white_check_mark: | :white_check_mark: |
+| ZenCart 3.0.0 |     :clipboard:    |     :clipboard:    |
 
 - :white_check_mark: = Fully supported
 - :x: = Not supported
 - :x:<sup>1</sup> = Can work if some [file modifications](https://gist.github.com/lat9/9deb64d3325081d18bb0db5534bcf142) are made. Otherwise, use Traditional.
+- :clipboard: = Currently being tested. But it should work in theory as both a traditional and encapsulated.
 
 ### What about a PHP 5 version? I can't upgrade to PHP 7/8.
 

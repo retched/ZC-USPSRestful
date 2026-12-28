@@ -450,15 +450,13 @@ class uspsr extends base
         // Notifier brought forward
         $this->notify('NOTIFY_SHIPPING_USPS_AFTER_GETQUOTE', [], $order, $this->quote_weight, $shipping_num_boxes, $this->dimensions, $uspsQuote);
 
-
         if (!empty($uspsQuote['error'])) {
             // There was an error with the package quote, so prefix the title with "Packages: "
             $this->errors[] = [
-                'message' => "Packages: " . $uspsQuote['error']['message'],
-                'code' => $uspsQuote['error']['code']
+                'message' => "Packages: " . (is_array($uspsQuote['error']) ? ($uspsQuote['error']['message'] ?? 'Unknown error') : $uspsQuote['error']),
+                'code' => is_array($uspsQuote['error']) ? ($uspsQuote['error']['code'] ?? null) : null,
             ];
         }
-
 
         // Take the Letters Quote and add it to a temp holder
         $_letter = json_decode($this->ltrQuote, TRUE);

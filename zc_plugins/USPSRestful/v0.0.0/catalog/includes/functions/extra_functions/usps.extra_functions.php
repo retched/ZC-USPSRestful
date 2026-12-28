@@ -553,7 +553,9 @@ function uspsr_pretty_json_print($json)
 
     $encoded_json = json_decode($json, TRUE); // Read the JSON into an array
 
-    unset($encoded_json['client_secret']);
+    if (isset($encoded_json['client_secret'])) unset($encoded_json['client_secret']); // Don't print the secret
+    if (isset($encoded_json['access_token']))  unset($encoded_json['access_token']); // Don't print the access token
+    if (isset($encoded_json['refresh_token'])) unset($encoded_json['refresh_token']); // Don't print the refresh token
 
     $sanitized_json = json_encode($encoded_json, JSON_PRETTY_PRINT + JSON_UNESCAPED_SLASHES);
 
