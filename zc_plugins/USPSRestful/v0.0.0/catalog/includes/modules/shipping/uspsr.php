@@ -66,7 +66,7 @@ class uspsr extends base
      * The duties settings. They were added in v1.9.0 and don't exist on an upgraded store until
      * an admin opens Modules > Shipping, so these defaults apply until then.
      */
-    protected $duties = 'No', $duties_padding = '', $hs_tariff_number = '';
+    protected $duties = FALSE, $duties_padding = '', $hs_tariff_number = '';
 
     protected $_standard, $ltrQuote, $pkgQuote, $uspsStandards, $uspsLetter, $dimensions = [], $errors = [];
 
@@ -205,7 +205,7 @@ class uspsr extends base
         $this->debug_enabled = (MODULE_SHIPPING_USPSR_DEBUG_MODE !== '--none--');
         $this->debug_filename = DIR_FS_LOGS . '/SHIP_uspsr_Debug_' . (IS_ADMIN_FLAG ? 'adm_' : '') . date('Ymd_His') . '.log';
 
-        if (defined('MODULE_SHIPPING_USPSR_DUTIES')) $this->duties = MODULE_SHIPPING_USPSR_DUTIES;
+        if (defined('MODULE_SHIPPING_USPSR_DUTIES')) $this->duties = (MODULE_SHIPPING_USPSR_DUTIES == 'Yes');
         if (defined('MODULE_SHIPPING_USPSR_DUTIES_PADDING')) $this->duties_padding = MODULE_SHIPPING_USPSR_DUTIES_PADDING;
         if (defined('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER')) $this->hs_tariff_number = trim(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER);
 
@@ -751,8 +751,9 @@ class uspsr extends base
             if (in_array(930, $ltr_services)) $ltr_services[] = 931;
             if (in_array(930, $pkg_services)) $pkg_services[] = 931;
             
-            // If the Duties Paid Fee (370) is in the list, add the actual duties fee (371) to the list.
-            if (in_array(370, $pkg_services)) $pkg_services[] = 371;
+            // If the Duties flag is checked, add 370 ("USPS Delivery Duties Paid Fee") and 371 ("Prepaid Duties, Taxes, and Fees") to list
+            // Duties/Tariffs do not apply to First Class Mail International Letter
+            if ($this->duties) $pkg_services = array_merge($pkg_services, [370, 371]);
 
             // Now go through the list of SELECTED services from the configurator and do the work on THOSE
             foreach ($selected_methods as $method_item) {
@@ -1670,7 +1671,7 @@ class uspsr extends base
         $this->addConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES', [
             'configuration_title' => 'USPS Duties and Taxes (International shipments only)',
             'configuration_value' => 'No',
-            'configuration_description' => 'Do you want to enable duties and taxes calculation for international shipments? You will be ultimately responsible for remitting the duties to the post office. (Depending on the destination country, you may have to pay the duties first at shipment.) For this to work, the module will send the contents of the cart with the true value of the order to the USPS to estimate taxes.',
+            'configuration_description' => 'Do you want to enable duties and taxes calculation for international shipments? This will add the estimate tariff amount for any international shipments you send to the order total. You will be ultimately responsible for remitting the duties to the post office. (Depending on the destination country, you may have to pay the duties first at shipment. Additionally, not all countries allow prepayment of duties.) For this to work, the module will send the contents of the cart with the true value of the order (regardless of the "Send cart total as part of quote?" option below) to the USPS to estimate duties for international shipments.',
             'set_function' => 'zen_cfg_select_option([\'Yes\', \'No\'], ',
             'configuration_group_id' => 6,
             'sort_order' => 0,
@@ -1900,11 +1901,11 @@ class uspsr extends base
         $message .= 'Order is eligible for Media Mail ? ' . ($this->enable_media_mail ? 'YES' : 'NO') . "\n\n";
 
         $message .= 'Order SubTotal: ' . $currencies->format($order->info['subtotal']) . "\n";
-        $message .= 'Order Total: ' . $currencies->format($order->info['total']) . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? '' : " (Cart total is being capped at " . $currencies->format(5) . ")") . "\n";
+        $message .= 'Order Total: ' . $currencies->format($order->info['total']) . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL === "Yes" || $this->duties ? "" : " (Cart total is being capped at " . $currencies->format(5) . ")") . "\n";
         $message .= 'Uninsurable Portion: ' . $currencies->format($this->uninsured_value) . "\n";
-        $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
+        $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL === "Yes" || $this->duties ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
 
-        $message .= 'Duties and Taxes Calculation: ' . $this->duties . "\n";
+        $message .= 'Duties and Taxes Calculation: ' . ($this->duties ? 'Yes' : 'No') . "\n";
         $message .= 'Duties and Taxes Padding: ' . (zen_not_null($this->duties_padding) ? (float)$this->duties_padding . "%" : "0%") . "\n";
         $message .= 'HS Tariff Number: ' . (zen_not_null($this->hs_tariff_number) ? $this->hs_tariff_number : '--None/Not Set--') . "\n";
 
@@ -2009,15 +2010,13 @@ class uspsr extends base
         }
 
         /**
-         * Test to see if the upgrader should run?
+         * Test to see if the upgrader should run? If the version of the file doesn't match the version installed in the DB, yes... yes you do.
          *
-         * If this is encapsulated, the upgrader already ran. (Any missing keys would have been added and any values would be updated. More importantly, the versions would already match.)
-         * If this is not encapsulated, the version in the database would fall short. So check that.
+         * This only applies to anything not 0.0.0. (0.0.0 is the dev build and should never be installed on production unless you REALLY know what you're doing.)
          * 
          * @todo This whole section needs a revamp.
          */
 
-        // The versions don't match. So upgrade what we have to. This only applies to version 1.0.0 and forward.
         if ((MODULE_SHIPPING_USPSR_VERSION !== self::USPSR_CURRENT_VERSION) && MODULE_SHIPPING_USPSR_VERSION !== "v0.0.0") {
 
             // Add new versions to the bottom of this. Do not put a mitigating "break" in between.
@@ -2025,6 +2024,7 @@ class uspsr extends base
             switch (MODULE_SHIPPING_USPSR_VERSION) {
 
                 // BREAKING CHANGE... The data table was changed!
+                case "v0.0.0": // Should always overwrite 0.0.0
                 case "v0.1.0": // Released 2024-12-22
                 case "v0.2.0": // Released 2025-01-17
                 case "v0.3.0": // This version didn't officially get released but was the old format of the repository before the directory rename
@@ -2429,6 +2429,30 @@ class uspsr extends base
 
                     $changes[] = 'Added key MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER';
 
+                case "v1.9.0.0": // Released 2026-12-27: Removing the key 
+                case "v1.9.0":
+                    // We're deleting the search for code 370 in the select package services field.
+                    $current_services = array_map('trim', explode(",", MODULE_SHIPPING_USPSR_INTL_SERVICES));
+
+                    if (in_array(370, $current_services)) $changes[] = 'Removed the setting 370 from MODULE_SHIPPING_USPSR_INTL_SERVICES';
+                    
+                    $current_services = array_values(array_filter(
+                        $current_services,
+                        function ($service) {
+                            return $service !== '370';
+                        }
+                    ));
+
+                    $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_INTL_SERVICES', [
+                        'configuration_value' => implode(", ", $current_services)
+                    ]);
+
+                    $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_DUTIES', [
+                        'configuration_description' => 'Do you want to enable duties and taxes calculation for international shipments? This will add the estimate tariff amount for any international shipments you send to the order total. You will be ultimately responsible for remitting the duties to the post office. (Depending on the destination country, you may have to pay the duties first at shipment. Additionally, not all countries allow prepayment of duties.) For this to work, the module will send the contents of the cart with the true value of the order (regardless of the "Send cart total as part of quote?" option below) to the USPS to estimate duties for international shipments.',
+                    ]);
+
+                    $changes[] = "Updated description for MODULE_SHIPPING_USPSR_DUTIES";
+
                     break;
             }
 
@@ -2436,8 +2460,9 @@ class uspsr extends base
             $this->updateConfigurationKey('MODULE_SHIPPING_USPSR_VERSION', [
                 'configuration_value' => self::USPSR_CURRENT_VERSION,
                 'set_function' => "uspsr_read_only("
-
             ]);
+
+            
 
             // The applies to all versions BEFORE 1.3.0
             if (version_compare(ltrim(MODULE_SHIPPING_USPSR_VERSION, 'v'), "1.3.0", "<")) {
@@ -2513,9 +2538,9 @@ class uspsr extends base
          * Make a call into the ZenCart Module DB and compare the returned result versus the number.
          * Don't make this call if the current version is v0.0.0. (There will always be a "better" version than v0.0.0)
          */
-        $check_for_new_version = plugin_version_check_for_updates(self::ZEN_CART_PLUGIN_ID, MODULE_SHIPPING_USPSR_VERSION);
+        $check_for_new_version = plugin_version_check_for_updates(self::ZEN_CART_PLUGIN_ID, self::USPSR_CURRENT_VERSION);
 
-        if (MODULE_SHIPPING_USPSR_VERSION !== "v0.0.0" && $check_for_new_version) {
+        if (self::USPSR_CURRENT_VERSION !== "v0.0.0" && $check_for_new_version) {
             $messageStack->add_session(MODULE_SHIPPING_USPSR_UPGRADE_AVAILABLE, 'caution');
         }
 
@@ -2840,11 +2865,11 @@ class uspsr extends base
                 'height' => $this->dimensions['pkg_height'],
                 "priceType" => strtoupper(MODULE_SHIPPING_USPSR_PRICING),
                 "mailClass" => $mailClass, // Do not change this. There is no "mailClasses" on the International API, so we have to pull all of them.
-                'itemValue' => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $this->shipment_value : 5),
+                'itemValue' => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL === "Yes" || $this->duties ? $this->shipment_value : 5),
             ];
 
             // Without items there is nothing to work out the duties on, so don't ask for them.
-            $duties_items = ($this->duties == 'Yes') ? $this->_getDutiesItems($order->products, $shipping_num_boxes) : [];
+            $duties_items = ($this->duties) ? $this->_getDutiesItems($order->products, $shipping_num_boxes) : [];
 
             if (!empty($duties_items)) {
                 $pkg_body['requestDutiesTaxesFees'] = true;
@@ -2880,7 +2905,7 @@ class uspsr extends base
                     "isSelfMailer" => strpos(MODULE_SHIPPING_USPSR_LTR_MACHINEABLE_FLAGS, "SelfMailer") !== false,
                     "isBooklet" => strpos(MODULE_SHIPPING_USPSR_LTR_MACHINEABLE_FLAGS, "Booklet") !== false,
                 ],
-                "itemValue" => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL == "Yes" ? $this->shipment_value : 5),
+                "itemValue" => (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL === "Yes" || $this->duties ? $this->shipment_value : 5),
                 "destinationCountryCode" => $order->delivery['country']['iso_code_2'],
             ];
 
