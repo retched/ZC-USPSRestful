@@ -11,11 +11,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Moving selection of add-ons (ie. Certified Mail, Duties, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
-## [1.9.0] - 2026-12-27
+## [1.9.0]/[1.9.0.0] - 2026-12-27
 
 **MAJOR CHANGE** - The license of the module has been changed from GPLv3 to GPLv2. Not much different happens here but the license wasn't compatible with ZenCart's license as pointed out by the moderators. So I'm changing it to GPLv2 going forward.
 
-**RE-RELEASE** - There was a release of this version that went live on 2026-12-26, however it was riddled with bugs on launch. So much so, that it was rightly declined on submission to the ZenCart forums. After spending the day working with the code and several PR's from other community members plus more testing against the ZC versions, this code is being rereleased *in-place*. That is: if you managed to pull the 1.9.0 branch from the repository on 2026-12-26, replace it with the release on 2026-12-27 and overwrite **EVERYTHING**.
+**RE-RELEASE** - This was a re-release of sorts. Originally one version was submitted to ZenCart's plugin databases that was rejected and riddled with bugs and errors of various sorts. Quickly after deployment, here and on ZenCart, several code patches were worked on. After spending the day working with the code and several PR's from other community members plus more testing against the ZC versions, this code is being rereleased *in-place*. That is: if you managed to pull the 1.9.0 branch from the repository on 2026-12-26, replace it with the release on 2026-12-27 and overwrite **EVERYTHING**. The ZenCart database has a version 1.9.0.0 and this repository has version 1.9.0, however, rest assured, these are the same exact module.
 
 ### Added in 1.9.0
 
