@@ -1905,7 +1905,7 @@ class uspsr extends base
         $message .= 'Uninsurable Portion: ' . $currencies->format($this->uninsured_value) . "\n";
         $message .= 'Insurable Price: ' . (MODULE_SHIPPING_USPSR_DISPATCH_CART_TOTAL === "Yes" || $this->duties ? $currencies->format($this->shipment_value) : $currencies->format(5) . " (Capped at $5.00)") . "\n\n";
 
-        $message .= 'Duties and Taxes Calculation: ' . ($this->duties ? 'Yes' : 'No') . "\n";
+        $message .= 'Duties and Taxes Calculation: ' . ($this->duties ? 'Yes' : 'No') . ($this->is_us_shipment ? " (US Shipments do not pay Tariffs" . (($this->duties ? ', setting ignored' : '')) . ")" : "") . "\n";
         $message .= 'Duties and Taxes Padding: ' . (zen_not_null($this->duties_padding) ? (float)$this->duties_padding . "%" : "0%") . "\n";
         $message .= 'HS Tariff Number: ' . (zen_not_null($this->hs_tariff_number) ? $this->hs_tariff_number : '--None/Not Set--') . "\n";
 
