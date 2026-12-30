@@ -11,6 +11,16 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - Moving selection of add-ons (ie. Certified Mail, Duties, etc.) to a separate control panel to allow selections on a per method basis.
 - Moving add-ons to separate order-total line?
 
+## [UNRELEASED] - 0000-00-00
+
+### Changed in [UNRELEASED]
+
+- Tariff numbers are now validated. If the input is entered incorrectly, it will not be sent out with the order.
+
+### Security in [UNRELEASED]
+
+- Removed the access token from the log file.
+
 ## [1.9.0]/[1.9.0.0] - 2026-12-27
 
 **MAJOR CHANGE** - The license of the module has been changed from GPLv3 to GPLv2. Not much different happens here but the license wasn't compatible with ZenCart's license as pointed out by the moderators. So I'm changing it to GPLv2 going forward.

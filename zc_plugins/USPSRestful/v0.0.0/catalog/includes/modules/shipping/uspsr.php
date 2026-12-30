@@ -207,7 +207,13 @@ class uspsr extends base
 
         if (defined('MODULE_SHIPPING_USPSR_DUTIES')) $this->duties = (MODULE_SHIPPING_USPSR_DUTIES == 'Yes');
         if (defined('MODULE_SHIPPING_USPSR_DUTIES_PADDING')) $this->duties_padding = MODULE_SHIPPING_USPSR_DUTIES_PADDING;
-        if (defined('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER')) $this->hs_tariff_number = trim(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER);
+        if (defined('MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER')) {
+            
+            // The format for the HS Tariff number ####.##.####
+            if (preg_match("/^\d{4}\.?\d{2}\.?\d{0,4}$/", MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER)) $this->hs_tariff_number = trim(MODULE_SHIPPING_USPSR_HSTARIFF_NUMBER);
+            else $this->hs_tariff_number = null;
+
+        }
 
         $this->typeCheckboxesSelected = explode(', ', MODULE_SHIPPING_USPSR_TYPES);
         
